@@ -1,0 +1,250 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* PONTO CAR PREMIUM DARK SYSTEM */
+  --bg-0: #060607;
+  --bg-1: #0C0C0E;
+  --bg-2: #131316;
+  --bg-3: #1B1B20;
+  --line: #26262C;
+  --line-strong: #34343B;
+  --brand: #E01F29;
+  --brand-hot: #FF3B45;
+  --brand-dark: #B71C24;
+  --brand-text: #FF5059;
+  --brand-glow: rgba(224, 31, 41, 0.22);
+  --text: #F4F2EF;
+  --text-muted: #A7ABB2;
+  --silver: #CBCCCE;
+  --silver-dark: #8F9193;
+  --whatsapp: #25D366;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    color-scheme: dark;
+    background-color: var(--bg-0);
+  }
+
+  body {
+    background-color: var(--bg-0);
+    color: var(--text);
+    font-feature-settings: "rlig" 1, "calt" 1;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  ::selection {
+    background-color: var(--brand);
+    color: var(--text);
+  }
+}
+
+@layer utilities {
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .silver-gradient {
+    background: linear-gradient(135deg, #8F9193 0%, #CBCCCE 50%, #8F9193 100%);
+  }
+
+  .text-watermark {
+    -webkit-text-stroke: 1px rgba(244, 242, 239, 0.05);
+    color: transparent;
+  }
+
+  .text-silver-stroke {
+    -webkit-text-stroke: 1.5px #8F9193;
+    color: transparent;
+  }
+
+  .red-divider {
+    height: 1px;
+    background: linear-gradient(90deg, transparent 0%, var(--brand) 50%, transparent 100%);
+  }
+
+  .red-divider-subtle {
+    height: 1px;
+    background: linear-gradient(90deg, transparent 0%, rgba(224, 31, 41, 0.35) 50%, transparent 100%);
+  }
+}
+
+/* Diagonal hairlines mirroring the logo swoosh */
+.bg-diagonal-lines {
+  background-image: repeating-linear-gradient(
+    12deg,
+    transparent,
+    transparent 64px,
+    rgba(224, 31, 41, 0.07) 65px,
+    transparent 66px
+  );
+}
+
+/* Micro dot grid representing the "ponto" */
+.bg-dot-grid {
+  background-image: radial-gradient(rgba(244, 242, 239, 0.09) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+/* "L" Corners on premium cards */
+.corner-l-tl {
+  position: absolute;
+  top: -1px;
+  left: -1px;
+  width: 14px;
+  height: 14px;
+  border-top: 1.5px solid var(--brand);
+  border-left: 1.5px solid var(--brand);
+  pointer-events: none;
+  z-index: 20;
+}
+
+.corner-l-br {
+  position: absolute;
+  bottom: -1px;
+  right: -1px;
+  width: 14px;
+  height: 14px;
+  border-bottom: 1.5px solid var(--brand);
+  border-right: 1.5px solid var(--brand);
+  pointer-events: none;
+  z-index: 20;
+}
+
+.corner-l-tr {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 14px;
+  height: 14px;
+  border-top: 1.5px solid var(--brand);
+  border-right: 1.5px solid var(--brand);
+  pointer-events: none;
+  z-index: 20;
+}
+
+.corner-l-bl {
+  position: absolute;
+  bottom: -1px;
+  left: -1px;
+  width: 14px;
+  height: 14px;
+  border-bottom: 1.5px solid var(--brand);
+  border-left: 1.5px solid var(--brand);
+  pointer-events: none;
+  z-index: 20;
+}
+
+/* Custom dark scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg-0);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--brand);
+}
+
+/* Red Dot Signature Pulse */
+@keyframes dotGlow {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.85;
+    filter: drop-shadow(0 0 2px var(--brand));
+  }
+  50% {
+    transform: scale(1.15);
+    opacity: 1;
+    filter: drop-shadow(0 0 8px var(--brand-hot));
+  }
+}
+
+.animate-dot-glow {
+  animation: dotGlow 2.8s ease-in-out infinite;
+}
+
+/* Swoosh Drawing Animation */
+@keyframes swooshDraw {
+  from {
+    stroke-dashoffset: 1000;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-swoosh-1 {
+  stroke-dasharray: 1000;
+  stroke-dashoffset: 1000;
+  animation: swooshDraw 1.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-swoosh-2 {
+  stroke-dasharray: 1000;
+  stroke-dashoffset: 1000;
+  animation: swooshDraw 1.8s cubic-bezier(0.16, 1, 0.3, 1) 0.2s forwards;
+}
+
+/* Slow Marquee Banner with Pause on Hover */
+@keyframes marqueeSlow {
+  0% { transform: translateX(0%); }
+  100% { transform: translateX(-50%); }
+}
+
+.animate-marquee-slow {
+  display: flex;
+  width: 200%;
+  animation: marqueeSlow 32s linear infinite;
+}
+
+.animate-marquee-slow:hover {
+  animation-play-state: paused;
+}
+
+/* Eyebrow Line Draw Animation */
+@keyframes lineExpand {
+  from { width: 0; }
+  to { width: 24px; }
+}
+
+.animate-line-expand {
+  animation: lineExpand 0.8s ease-out forwards;
+}
+
+/* Slow Cinematic Cover Zoom */
+@keyframes coverZoom {
+  0% {
+    transform: scale(1.00);
+  }
+  100% {
+    transform: scale(1.06);
+  }
+}
+
+.animate-cover-zoom {
+  animation: coverZoom 20s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+/* Reduced motion preference */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
