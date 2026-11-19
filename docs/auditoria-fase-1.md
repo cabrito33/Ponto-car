@@ -136,6 +136,8 @@ A migração segue o [guia oficial Next 15](https://nextjs.org/docs/app/guides/u
 | `npm run test:smoke` | 2/2 passaram; 24 rotas HTML, links/imagens/SEO/404 e aviso único |
 | `npm audit` / `npm audit --omit=dev` | Ambos exit 0, zero vulnerabilidades |
 | Workflow local | YAML analisado; permissões e pins SHA verificados |
+| GitHub Actions, Ubuntu 24.04 / Node 24.20.0 | [Execução 44589277780](https://github.com/cabrito33/Ponto-car/actions/runs/44589277780) aprovada em 1m10s no commit ca08a04: instalação, ESLint, TypeScript, unitários, build, smoke, auditorias e publicação dos relatórios |
+| Integrações automáticas existentes | Vercel: sucesso. Cloudflare Workers: falha “This Worker does not exist on your account”, já presente no commit anterior 9ad8c9c; não resulta da atualização. Não foram alteradas integrações remotas |
 | Navegador, desktop 1440 px | Homepage/hero, pesquisa C200, catálogo, filtros expandir/recolher, ficha Mercedes e voltar com filtro, favoritos e comparação até três; quarto bloqueado, remover/limpar |
 | Navegador, 390 px | Seleção/tabela, menu abrir/Escape/navegação para contactos, validação de contacto vazio/telefone inválido, preparação de contacto e retoma; estado explica envio manual, sem confirmação fictícia |
 | Limites retoma | Ano 2099 e quilómetros -1 rejeitados; valores válidos permitem preparar mensagem |
@@ -145,4 +147,4 @@ A migração segue o [guia oficial Next 15](https://nextjs.org/docs/app/guides/u
 
 Capturas de homepage, catálogo, ficha, seleção e contactos foram inspecionadas: tema dark, imagens, tipografia, cartões e alinhamento mantidos nas vistas observadas. Não houve comparação automática de píxeis nem validação visual completa de todas as rotas. Os testes a 320/768 px, Safari, dispositivos físicos e leitores de ecrã não foram repetidos após a migração. Não foi enviada nenhuma mensagem final ao stand.
 
-**Estado de entrega:** correções implementadas e verificações locais automatizadas aprovadas. **Ainda não se declara a PR pronta para merge**: falta concluir a validação visual/funcional restante e confirmar o resultado remoto da CI. As pendências comerciais/jurídicas e de stock real acima continuam a impedir uma declaração de prontidão para produção. Não houve merge nem alteração manual da produção.
+**Estado de entrega:** correções implementadas e verificações automatizadas locais e na CI aprovadas. **Ainda não se declara a PR pronta para merge**: falta concluir a validação visual/funcional restante e esclarecer/corrigir a integração Cloudflare Workers inexistente (falha anterior à revisão). Essa configuração externa não foi alterada. As pendências comerciais/jurídicas e de stock real acima continuam a impedir uma declaração de prontidão para produção. Não houve merge nem alteração manual da produção.
