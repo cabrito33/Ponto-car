@@ -19,6 +19,11 @@ test('built pages: status, noindex, canonical, semantic landmarks, internal link
     assert.match(html, /rel="canonical"/, path);
     assert.match(html, /property="og:image"/, path);
     assert.equal((html.match(/<main[\s>]/g) || []).length, 1, path);
+    assert.equal((html.match(/<aside aria-label="Catálogo de demonstração"/g) || []).length, 1, `single demo notice: ${path}`);
+    if (path === '/') {
+      assert.match(html, /catálogo de demonstração/);
+      assert.ok(!/Em stock em Amadora|Recém-chegados ao Stand|quilometragem autênticos|Garantia incluída/.test(html));
+    }
     // useSearchParams renders the stock heading after hydration (tested in-browser).
     if (path === '/stock') assert.match(html, /A carregar stock de viaturas/, path);
     else assert.equal((html.match(/<h1[\s>]/g) || []).length, 1, path);

@@ -39,6 +39,11 @@ Os três formulários validam campos e abrem uma mensagem preparada no WhatsApp.
 Favoritos e comparação (até três viaturas) estão disponíveis em `/selecionadas`. A seleção existe apenas em memória e mantém-se entre navegações internas; recarregar/fechar a página apaga-a. Não utiliza cookies nem armazenamento persistente.
 
 ## Como Executar Localmente
+Use Node.js 24 (CI: 24.20.0) e instale a árvore fixada no lockfile:
+```bash
+npm ci
+```
+
 ```bash
 npm run dev
 ```
@@ -53,12 +58,17 @@ npm run start
 
 ```bash
 npm run lint
+npx next typegen
 npx tsc --noEmit
 npm test
 npm run build
+npm audit
+npm audit --omit=dev
 # Noutro terminal, depois do build:
 npm run start -- --hostname 127.0.0.1
 npm run test:smoke
 ```
 
 `test:smoke` verifica respostas HTTP/HTML e imagens, não substitui testes num navegador. Pode definir `TEST_ORIGIN` para outra porta local. A imagem Open Graph estática pode ser regenerada com `node scripts/generate-og.cjs` usando o Sharp já instalado.
+
+O workflow `.github/workflows/verify.yml` repete estas verificações nas PRs para `main`, incluindo smoke HTTP. As auditorias ficam no resumo e num artefacto JSON mesmo quando falham; qualquer vulnerabilidade reportada bloqueia o job. Actions fixadas por SHA, acesso apenas de leitura e sem credenciais persistidas no checkout.

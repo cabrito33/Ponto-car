@@ -331,7 +331,7 @@ function StockContent() {
           </div>
 
           {/* Secção Expandida: Pesquisa Detalhada */}
-          {detailedOpen && (
+          <div id="detailed-filters" hidden={!detailedOpen}>
             <div className="mt-4 pt-4 border-t border-line grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs animate-in fade-in duration-200">
               {/* Caixa de Velocidades */}
               <div>
@@ -396,7 +396,7 @@ function StockContent() {
                 />
               </div>
             </div>
-          )}
+          </div>
         </div>
       </PageCover>
 

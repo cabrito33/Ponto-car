@@ -1,5 +1,4 @@
 import { pageMetadata } from '@/lib/seo';
-import { DemoNotice } from '@/components/common/DemoNotice';
 import { notFound } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -20,7 +19,7 @@ import { CarCard } from '@/components/cars/CarCard';
 import { PageHeader } from '@/components/layout/PageHeader';
 
 interface Props {
-  params: { slug: string };
+  params: Promise<{ slug: string }>;
 }
 
 export async function generateStaticParams() {
@@ -30,7 +29,8 @@ export async function generateStaticParams() {
 }
 
 export async function generateMetadata({ params }: Props) {
-  const car = MOCK_CARS.find((c) => c.slug === params.slug);
+  const { slug } = await params;
+  const car = MOCK_CARS.find((c) => c.slug === slug);
   if (!car) {
     return {
       title: 'Viatura não encontrada',
@@ -39,8 +39,9 @@ export async function generateMetadata({ params }: Props) {
   return pageMetadata(`${car.marca} ${car.modelo} — demonstração`, `/stock/${car.slug}`, 'Ficha ilustrativa: viatura, preço, fotografia e características de demonstração. Não constitui uma oferta comercial.');
 }
 
-export default function CarDetailPage({ params }: Props) {
-  const car = MOCK_CARS.find((c) => c.slug === params.slug);
+export default async function CarDetailPage({ params }: Props) {
+  const { slug } = await params;
+  const car = MOCK_CARS.find((c) => c.slug === slug);
 
   if (!car) {
     notFound();
@@ -73,7 +74,6 @@ export default function CarDetailPage({ params }: Props) {
         }
       />
 
-      <DemoNotice />
       {/* 2. Conteúdo em --bg-0 com Cartões em --bg-2 (1320px) */}
       <div className="container mx-auto px-6 sm:px-8 py-[clamp(40px,6vh,72px)] flex-1 max-w-[1320px]">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-16">
