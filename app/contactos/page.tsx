@@ -1,29 +1,34 @@
 'use client';
 
 import { useState } from 'react';
-import { MapPin, Phone, MessageCircle, Mail, Clock, Check } from 'lucide-react';
+import { whatsappMessageUrl, validateContactForm } from '@/lib/contact';
+import { LocationLink } from '@/components/common/LocationLink';
+import { WhatsAppFormNotice } from '@/components/common/WhatsAppFormNotice';
+import { MapPin, Phone, MessageCircle, Mail, Clock } from 'lucide-react';
 import { siteConfig } from '@/config/site-config';
 import { PageHeader } from '@/components/layout/PageHeader';
 
 export default function ContactosPage() {
-  const [submitted, setSubmitted] = useState(false);
+  const [preparedUrl, setPreparedUrl] = useState('');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [subject, setSubject] = useState('Informações gerais');
   const [message, setMessage] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const text = `Olá Ponto Car! Mensagem enviada pelo site:
+    if (!validateContactForm(e.currentTarget)) return;
+    const text = `Olá Ponto Car! Mensagem preparada no site:
 - Nome: ${name}
 - Email: ${email}
 - Telefone: ${phone || 'N/A'}
 - Assunto: ${subject}
 - Mensagem: ${message}`;
 
-    window.open(`https://wa.me/351912339030?text=${encodeURIComponent(text)}`, '_blank');
-    setSubmitted(true);
+    const url = whatsappMessageUrl(text);
+    setPreparedUrl(url);
+    window.open(url, '_blank', 'noopener,noreferrer');
   };
 
   return (
@@ -95,7 +100,7 @@ export default function ContactosPage() {
                 </div>
                 <div>
                   <h3 className="font-bold text-text text-sm">Email de Contacto</h3>
-                  <p className="text-text-muted italic mt-0.5">{siteConfig.contact.email}</p>
+                  <a href={`mailto:${siteConfig.contact.email}`} className="text-text-muted mt-0.5 underline break-all">{siteConfig.contact.email}</a>
                 </div>
               </div>
 
@@ -105,7 +110,7 @@ export default function ContactosPage() {
                 </div>
                 <div>
                   <h3 className="font-bold text-text text-sm">Horário de Funcionamento</h3>
-                  <p className="text-text-muted italic mt-0.5">{siteConfig.location.openingHours.weekdays}</p>
+                  <p className="text-text-muted italic mt-0.5">{siteConfig.location.openingHours}</p>
                 </div>
               </div>
             </div>
@@ -143,19 +148,7 @@ export default function ContactosPage() {
               Localização em Amadora
             </h2>
             <div className="h-80 sm:h-96 w-full rounded-2xl overflow-hidden shadow-inner border border-line bg-bg-1">
-              <iframe
-                title="Mapa de localização Ponto Car"
-                src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d12444.607141517728!2d-9.2392476!3d38.7565103!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0xd1ecc78b3fb8bb7%3A0x6b4f74d75d691e8!2sAmadora%2C%20Portugal!5e0!3m2!1spt-PT!2spt!4v1700000000000!5m2!1spt-PT!2spt"
-                width="100%"
-                height="100%"
-                style={{
-                  border: 0,
-                  filter: 'invert(90%) hue-rotate(180deg) brightness(85%) contrast(120%)',
-                }}
-                allowFullScreen={true}
-                loading="lazy"
-                referrerPolicy="no-referrer-when-downgrade"
-              />
+              <LocationLink />
             </div>
           </div>
         </div>
@@ -167,24 +160,13 @@ export default function ContactosPage() {
             Envie uma Mensagem
           </h2>
 
-          {submitted ? (
-            <div className="p-6 bg-bg-3 border border-brand/30 rounded-2xl text-text text-center">
-              <span className="w-10 h-10 rounded-full bg-brand text-white flex items-center justify-center mx-auto mb-3 shadow-brand-sm">
-                <Check className="w-6 h-6" />
-              </span>
-              <h3 className="font-bold text-lg mb-1">Mensagem Encaminhada!</h3>
-              <p className="text-xs text-text-muted">
-                O seu contacto foi encaminhado através do WhatsApp. Responderemos com a maior brevidade.
-              </p>
-            </div>
-          ) : (
-            <form onSubmit={handleSubmit} className="space-y-4 text-xs font-semibold">
+            <form aria-describedby="whatsapp-form-notice" onInput={(e) => { const field = e.target; if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.setCustomValidity(''); setPreparedUrl(''); }} onSubmit={handleSubmit} className="space-y-4 text-xs font-semibold">
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
+                  <label htmlFor="name" className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
                     Nome Completo *
                   </label>
-                  <input
+                  <input id="name" name="name" autoComplete="name" maxLength={120}
                     type="text"
                     required
                     value={name}
@@ -193,10 +175,10 @@ export default function ContactosPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
+                  <label htmlFor="email" className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
                     Email *
                   </label>
-                  <input
+                  <input id="email" name="email" autoComplete="email" maxLength={254}
                     type="email"
                     required
                     value={email}
@@ -208,10 +190,10 @@ export default function ContactosPage() {
 
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
+                  <label htmlFor="phone" className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
                     Telefone
                   </label>
-                  <input
+                  <input id="phone" name="phone" autoComplete="tel" maxLength={24}
                     type="tel"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
@@ -219,10 +201,10 @@ export default function ContactosPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
+                  <label htmlFor="subject" className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
                     Assunto
                   </label>
-                  <select
+                  <select id="subject" name="subject"
                     value={subject}
                     onChange={(e) => setSubject(e.target.value)}
                     className="w-full px-3 py-2.5 border border-line rounded-xl font-semibold text-text focus:border-brand outline-none bg-bg-3"
@@ -237,10 +219,10 @@ export default function ContactosPage() {
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
+                <label htmlFor="message" className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
                   Mensagem *
                 </label>
-                <textarea
+                <textarea id="message" name="message" maxLength={2000}
                   rows={4}
                   required
                   value={message}
@@ -249,14 +231,14 @@ export default function ContactosPage() {
                 />
               </div>
 
+              <WhatsAppFormNotice url={preparedUrl} />
               <button
                 type="submit"
                 className="w-full sm:w-auto px-8 py-3.5 bg-brand hover:bg-brand-hot text-white font-display font-bold text-xs uppercase tracking-wider rounded-xl transition-all shadow-brand-sm hover:scale-[1.02]"
               >
-                Enviar Mensagem
+                Continuar no WhatsApp
               </button>
             </form>
-          )}
         </div>
       </div>
     </div>

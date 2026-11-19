@@ -28,7 +28,7 @@ export default function FinanciamentoPage() {
           { label: 'Serviços', href: '/servicos' },
           { label: 'Financiamento' },
         ]}
-        subtitle="Descubra a mensalidade ideal para a sua próxima viatura com prazos flexíveis até 120 meses e parcerias com entidades credenciadas."
+        subtitle="Explore um cálculo matemático indicativo. Os valores e a taxa são hipóteses editáveis, não condições aprovadas por uma entidade financeira."
       />
 
       {/* 2. Conteúdo em --bg-0 com Cartões em --bg-2 (1320px) */}
@@ -53,8 +53,8 @@ export default function FinanciamentoPage() {
                   min="3000"
                   max="60000"
                   step="500"
-                  value={carValue}
-                  onChange={(e) => setCarValue(Number(e.target.value))}
+                  aria-label="Valor da viatura" value={carValue}
+                  onChange={(e) => { const value = Number(e.target.value); setCarValue(value); setDownPayment(current => Math.min(current, value)); }}
                   className="w-full h-2 bg-bg-1 rounded-lg appearance-none cursor-pointer accent-brand border border-line"
                 />
               </div>
@@ -69,20 +69,21 @@ export default function FinanciamentoPage() {
                   min="0"
                   max={Math.min(carValue, 25000)}
                   step="250"
-                  value={downPayment}
+                  aria-label="Entrada inicial" value={downPayment}
                   onChange={(e) => setDownPayment(Number(e.target.value))}
                   className="w-full h-2 bg-bg-1 rounded-lg appearance-none cursor-pointer accent-brand border border-line"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-2">
+                <p id="term-label" className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-2">
                   Prazo de Pagamento (Meses)
-                </label>
-                <div className="grid grid-cols-4 gap-2">
+                </p>
+                <div role="group" aria-labelledby="term-label" className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {[24, 48, 84, 120].map((m) => (
                     <button
                       key={m}
+                      aria-pressed={term === m}
                       type="button"
                       onClick={() => setTerm(m)}
                       className={`py-2 text-xs font-bold rounded-xl border transition-all ${
@@ -99,7 +100,7 @@ export default function FinanciamentoPage() {
 
               <div>
                 <div className="flex justify-between text-xs mb-2 font-bold">
-                  <span className="text-text-muted uppercase tracking-wider">Taxa de Juro (TAN)</span>
+                  <span className="text-text-muted uppercase tracking-wider">Taxa anual hipotética</span>
                   <span className="text-text font-black text-base tabular-nums">{rate}%</span>
                 </div>
                 <input
@@ -107,7 +108,7 @@ export default function FinanciamentoPage() {
                   min="4"
                   max="15"
                   step="0.5"
-                  value={rate}
+                  aria-label="Taxa anual hipotética" value={rate}
                   onChange={(e) => setRate(Number(e.target.value))}
                   className="w-full h-2 bg-bg-1 rounded-lg appearance-none cursor-pointer accent-brand border border-line"
                 />
@@ -125,11 +126,11 @@ export default function FinanciamentoPage() {
                 </span>
               </div>
               <h3 className="font-display font-black text-xl text-text mb-6">
-                Resumo do Financiamento
+                Resultado matemático indicativo
               </h3>
 
               <div className="bg-bg-3 p-6 rounded-2xl border border-line mb-6 text-center shadow-inner">
-                <span className="text-xs text-text-muted block mb-1">Prestação Mensal Estimada</span>
+                <span className="text-xs text-text-muted block mb-1">Prestação indicativa (capital + juros)</span>
                 <span className="font-display font-black text-4xl sm:text-5xl text-text tabular-nums">
                   {formatPrice(simulation.monthlyPayment)}
                 </span>
@@ -146,7 +147,7 @@ export default function FinanciamentoPage() {
                   <strong className="text-text font-bold tabular-nums">{formatPrice(simulation.totalInterest)}</strong>
                 </div>
                 <div className="flex justify-between text-text-muted">
-                  <span>Montante total imputado:</span>
+                  <span>Capital + juros (sem encargos):</span>
                   <strong className="text-text font-bold tabular-nums">{formatPrice(simulation.totalPayment)}</strong>
                 </div>
               </div>
@@ -154,23 +155,24 @@ export default function FinanciamentoPage() {
 
             <div className="mt-8 pt-6 border-t border-line">
               <a
-                href={`https://wa.me/351912339030?text=${encodeURIComponent(
+                href={`${siteConfig.whatsapp.url}?text=${encodeURIComponent(
                   `Olá Ponto Car! Fiz uma simulação de financiamento no site:
 - Valor da viatura: ${formatPrice(carValue)}
 - Entrada: ${formatPrice(downPayment)}
 - Prazo: ${term} meses
 - Prestação estimada: ${formatPrice(simulation.monthlyPayment)}/mês
-Gostaria de formalizar uma proposta.`
+- Taxa anual hipotética: ${rate}%
+Cálculo apenas de capital e juros, sem encargos, TAEG ou MTIC. Gostaria de esclarecer as condições disponíveis.`
                 )}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="w-full py-4 text-center bg-whatsapp hover:brightness-105 text-white font-bold rounded-2xl transition-all shadow-sm text-xs uppercase tracking-wider flex items-center justify-center gap-2"
               >
                 <MessageCircle className="w-4 h-4 fill-white" />
-                <span>Pedir Proposta no WhatsApp</span>
+                <span>Esclarecer no WhatsApp</span>
               </a>
-              <p className="text-[10px] text-text-muted text-center mt-3 leading-relaxed">
-                Simulação indicativa sujeita a análise e aprovação das entidades financeiras parceiras credenciadas pelo Banco de Portugal. [A confirmar]
+              <p className="text-sm text-text-muted text-center mt-3 leading-relaxed">
+                Este cálculo exclui comissões, impostos, seguros e outros encargos. O total não é o MTIC e não é calculada a TAEG. A taxa e os prazos são hipóteses de cálculo, não ofertas de crédito. Confirme as condições aplicáveis com o stand e a entidade financeira.
               </p>
             </div>
           </div>
@@ -182,32 +184,32 @@ Gostaria de formalizar uma proposta.`
             <div className="w-10 h-10 rounded-2xl bg-bg-3 flex items-center justify-center text-brand border border-line mb-3">
               <Zap className="w-5 h-5 text-brand" />
             </div>
-            <h3 className="font-display font-bold text-text text-sm mb-1">Aprovação Ágil</h3>
-            <p className="text-xs text-text-muted">Processo célere após submissão de toda a documentação necessária. [A confirmar]</p>
+            <h3 className="font-display font-bold text-text text-sm mb-1">Cálculo Indicativo</h3>
+            <p className="text-xs text-text-muted">O resultado não constitui aprovação nem proposta de crédito.</p>
           </div>
 
           <div className="bg-bg-2 p-6 rounded-3xl shadow-card border border-line">
             <div className="w-10 h-10 rounded-2xl bg-bg-3 flex items-center justify-center text-brand border border-line mb-3">
               <CreditCard className="w-5 h-5 text-brand" />
             </div>
-            <h3 className="font-display font-bold text-text text-sm mb-1">Opção Sem Entrada</h3>
-            <p className="text-xs text-text-muted">Financiamento até 100% do valor da viatura sujeito a aprovação. [A confirmar]</p>
+            <h3 className="font-display font-bold text-text text-sm mb-1">Entrada Ajustável</h3>
+            <p className="text-xs text-text-muted">Varie a entrada para explorar o cálculo, sem garantia de financiamento.</p>
           </div>
 
           <div className="bg-bg-2 p-6 rounded-3xl shadow-card border border-line">
             <div className="w-10 h-10 rounded-2xl bg-bg-3 flex items-center justify-center text-brand border border-line mb-3">
               <Calendar className="w-5 h-5 text-brand" />
             </div>
-            <h3 className="font-display font-bold text-text text-sm mb-1">Prazos até 120 Meses</h3>
-            <p className="text-xs text-text-muted">Flexibilidade para ajustar a prestação ao orçamento familiar.</p>
+            <h3 className="font-display font-bold text-text text-sm mb-1">Prazo Hipotético</h3>
+            <p className="text-xs text-text-muted">Os prazos do simulador são exemplos, sujeitos a confirmação numa eventual proposta.</p>
           </div>
 
           <div className="bg-bg-2 p-6 rounded-3xl shadow-card border border-line">
             <div className="w-10 h-10 rounded-2xl bg-bg-3 flex items-center justify-center text-brand border border-line mb-3">
               <ShieldCheck className="w-5 h-5 text-brand" />
             </div>
-            <h3 className="font-display font-bold text-text text-sm mb-1">{siteConfig.warranty}</h3>
-            <p className="text-xs text-text-muted">Segurança de adquirir uma viatura com cobertura em todo o país.</p>
+            <h3 className="font-display font-bold text-text text-sm mb-1">Condições a Confirmar</h3>
+            <p className="text-xs text-text-muted">Peça informação validada sobre encargos, seguros e condições aplicáveis.</p>
           </div>
         </div>
       </div>

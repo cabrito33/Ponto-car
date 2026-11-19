@@ -1,6 +1,8 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useEffect, useState } from 'react';
+import { useCarSelection } from './CarSelection';
+import { COMPARISON_LIMIT } from '@/lib/selection';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Camera, Heart, ArrowRightLeft, Calendar, Gauge, Fuel, Cog, ArrowRight } from 'lucide-react';
@@ -31,6 +33,10 @@ export interface CarCardProps {
 }
 
 export function CarCard({ car }: CarCardProps) {
+  const { favorites, comparison, toggleFavorite, toggleComparison } = useCarSelection();
+  const favorite = favorites.includes(car.id);
+  const comparing = comparison.includes(car.id);
+  const comparisonFull = comparison.length >= COMPARISON_LIMIT && !comparing;
   const {
     marca,
     modelo,
@@ -51,12 +57,13 @@ export function CarCard({ car }: CarCardProps) {
   const totalPhotos = imagens && imagens.length > 0 ? imagens.length : 1;
 
   // Calculado por dataEntrada <= 14 dias
-  const isNewArrival = useMemo(() => {
-    if (!dataEntrada) return false;
+  const [isNewArrival, setIsNewArrival] = useState(false);
+  useEffect(() => {
+    if (!dataEntrada) return;
     const entryTime = new Date(dataEntrada).getTime();
-    if (isNaN(entryTime)) return false;
-    const diffDays = Math.abs(Date.now() - entryTime) / (1000 * 3600 * 24);
-    return diffDays <= 14;
+    if (isNaN(entryTime)) return;
+    const diffDays = (Date.now() - entryTime) / (1000 * 3600 * 24);
+    setIsNewArrival(diffDays >= 0 && diffDays <= 14);
   }, [dataEntrada]);
 
   return (
@@ -84,10 +91,10 @@ export function CarCard({ car }: CarCardProps) {
           </div>
 
           {/* Badges superiores na foto */}
-          <div className="absolute top-3 left-3 flex flex-wrap gap-1.5 z-10">
-            {estado === 'Reservado' && (
+          <div className="absolute top-3 left-3 max-w-[calc(100%-124px)] flex flex-wrap gap-1.5 z-10">
+            {estado && estado !== 'Disponível' && (
               <span className="px-2.5 py-1 bg-silver-dark/95 text-white text-[10px] font-bold rounded-full uppercase tracking-wider backdrop-blur-sm shadow-sm">
-                Reservado
+                {estado}
               </span>
             )}
             {precoAnterior && precoAnterior > preco && (
@@ -95,7 +102,7 @@ export function CarCard({ car }: CarCardProps) {
                 <span>●</span> Preço reduzido
               </span>
             )}
-            {isNewArrival && estado !== 'Reservado' && (
+            {isNewArrival && estado === 'Disponível' && (
               <span className="px-2.5 py-1 bg-bg-3/90 text-text border border-brand/50 text-[10px] font-bold rounded-full uppercase tracking-wider backdrop-blur-sm flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-brand animate-pulse"></span>
                 Nova entrada
@@ -112,17 +119,23 @@ export function CarCard({ car }: CarCardProps) {
           <div className="absolute top-3 right-3 flex items-center gap-1.5 z-10">
             <button
               type="button"
-              aria-label="Adicionar aos favoritos"
-              className="w-8 h-8 rounded-full bg-bg-3/90 hover:bg-brand text-text hover:text-white flex items-center justify-center border border-line backdrop-blur-sm transition-colors shadow-sm"
+              aria-label={`${favorite ? 'Retirar' : 'Adicionar'} ${marca} ${modelo} ${favorite ? 'dos' : 'aos'} favoritos`}
+              aria-pressed={favorite}
+              onClick={() => toggleFavorite(car.id)}
+              className="w-11 h-11 aria-pressed:bg-brand aria-pressed:text-white disabled:opacity-50 rounded-full bg-bg-3/90 hover:bg-brand text-text hover:text-white flex items-center justify-center border border-line backdrop-blur-sm transition-colors shadow-sm"
             >
-              <Heart className="w-4 h-4" />
+              <Heart className={`w-4 h-4 ${favorite ? 'fill-current' : ''}`} />
             </button>
             <button
               type="button"
-              aria-label="Comparar viatura"
-              className="w-8 h-8 rounded-full bg-bg-3/90 hover:bg-brand text-text hover:text-white flex items-center justify-center border border-line backdrop-blur-sm transition-colors shadow-sm"
+              aria-label={`${comparing ? 'Retirar da comparação:' : 'Comparar'} ${marca} ${modelo}`}
+              aria-pressed={comparing}
+              disabled={comparisonFull}
+              title={comparisonFull ? 'Limite de 3 viaturas. Retire uma na página de comparação.' : 'Comparar viatura'}
+              onClick={() => toggleComparison(car.id)}
+              className="w-11 h-11 aria-pressed:bg-brand aria-pressed:text-white disabled:opacity-50 rounded-full bg-bg-3/90 hover:bg-brand text-text hover:text-white flex items-center justify-center border border-line backdrop-blur-sm transition-colors shadow-sm"
             >
-              <ArrowRightLeft className="w-4 h-4" />
+              <ArrowRightLeft className={`w-4 h-4 ${comparing ? 'stroke-[3]' : ''}`} />
             </button>
           </div>
 
@@ -134,7 +147,7 @@ export function CarCard({ car }: CarCardProps) {
 
           {/* Botão rápido WhatsApp na foto */}
           <a
-            href={`https://wa.me/351912339030?text=${encodeURIComponent(
+            href={`${siteConfig.whatsapp.url}?text=${encodeURIComponent(
               `Olá! Tenho interesse na viatura ${marca} ${modelo} (${formatPrice(preco)}).`
             )}`}
             target="_blank"
@@ -149,6 +162,7 @@ export function CarCard({ car }: CarCardProps) {
 
         {/* Painel Inferior: fundo --bg-2 */}
         <div className="p-5 text-text">
+          <p className="text-xs text-text-muted mb-2">Viatura de demonstração</p>
           {/* Marca em maiúsculas pequenas */}
           <span className="text-[11px] font-bold uppercase tracking-widest text-text-muted block mb-1">
             {marca}
@@ -200,16 +214,15 @@ export function CarCard({ car }: CarCardProps) {
               </span>
             </div>
 
-            {/* "Desde X €/mês" desligado por omissão */}
-            {siteConfig.showMonthlyPrice && (
-              <span className="text-[11px] text-text-muted text-right tabular-nums">
-                Desde <strong className="text-text font-bold">{Math.round(preco / 120)} €</strong>/mês
-              </span>
-            )}
+            {/* Financiamento sujeito a informação validada; sem mensalidade comercial. */}
+
           </div>
         </div>
       </div>
 
+      <div className="px-5 pb-3 text-xs" aria-live="polite">
+        {(favorite || comparing || comparisonFull) && <Link href="/selecionadas" className="underline">{comparisonFull ? 'Comparação limitada a 3 — gerir seleção' : 'Ver favoritos e comparação'}</Link>}
+      </div>
       {/* Botão Hover & Ver Detalhes */}
       <div className="px-5 pb-5 pt-0">
         <Link

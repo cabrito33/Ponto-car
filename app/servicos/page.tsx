@@ -1,3 +1,4 @@
+import { pageMetadata } from '@/lib/seo';
 import Link from 'next/link';
 import { ShieldCheck, Compass, Car, ArrowRight, Phone } from 'lucide-react';
 import { siteConfig } from '@/config/site-config';
@@ -5,10 +6,7 @@ import { PageCover } from '@/components/layout/PageCover';
 import { BrandSurface } from '@/components/ui/BrandSurface';
 import { Button } from '@/components/ui/Button';
 
-export const metadata = {
-  title: 'Serviços Automóveis',
-  description: 'Descubra os serviços do stand Ponto Car em Amadora: Financiamento até 120 meses, Viatura sob encomenda e Retoma de veículos.',
-};
+export const metadata = pageMetadata('Serviços Automóveis', '/servicos', 'Serviços Automóveis do protótipo Ponto Car. Informação sujeita a confirmação.');
 
 export default function ServicosPage() {
   return (
@@ -42,7 +40,7 @@ export default function ServicosPage() {
                 Financiamento Automóvel
               </h2>
               <p className="text-text-muted text-xs sm:text-sm leading-relaxed mb-6">
-                Soluções flexíveis até 120 meses com intermediação de crédito junto das principais financeiras credenciadas. [A confirmar]
+                Consulte o simulador indicativo e contacte-nos para confirmar as condições de financiamento aplicáveis.
               </p>
             </div>
             <Link
@@ -102,7 +100,7 @@ export default function ServicosPage() {
                 Compramos o Seu Carro
               </h2>
               <p className="text-text-muted text-xs sm:text-sm leading-relaxed mb-6">
-                Avaliação presencial ou online sem compromisso. Processo transparente com acompanhamento rigoroso em toda a documentação. [A confirmar]
+                Avaliação presencial ou online sem compromisso. Contacte-nos para confirmar o processo e a documentação necessária.
               </p>
             </div>
             <Link

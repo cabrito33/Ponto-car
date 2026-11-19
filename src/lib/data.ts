@@ -1,7 +1,14 @@
-import type { Car } from '@/lib/types';
+import type { Car } from './types';
 
 // Adapter 1: Dados MOCK
-import { MOCK_CARS } from '@/lib/types';
+import { MOCK_CARS } from './types';
+
+export const AVAILABLE_CARS = MOCK_CARS.filter(car => car.estado === 'Disponível');
+
+export function matchesModel(car: Car, query: string): boolean {
+  const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  return normalize(`${car.modelo} ${car.versao}`).includes(normalize(query));
+}
 
 // =============================================
 // CAMADA DE DADOS ABSTRATA - Carros
@@ -43,13 +50,13 @@ export async function getCars(filters?: {
   limit?: number;
 }): Promise<{ cars: Car[]; total: number }> {
   // MOCK: filtrar em memória
-  let cars = [...MOCK_CARS];
+  let cars = MOCK_CARS.filter(car => car.estado === (filters?.estado || 'Disponível'));
 
   if (filters?.marca) {
     cars = cars.filter(c => c.marca.toLowerCase() === filters.marca!.toLowerCase());
   }
   if (filters?.modelo) {
-    cars = cars.filter(c => c.modelo.toLowerCase().includes(filters.modelo!.toLowerCase()));
+    cars = cars.filter(c => matchesModel(c, filters.modelo!));
   }
   if (filters?.precoMin !== undefined) {
     cars = cars.filter(c => c.preco >= filters.precoMin!);
@@ -167,7 +174,7 @@ export async function getFilterOptions(): Promise<{
  */
 export async function getSimilarCars(car: Car, limit = 4): Promise<Car[]> {
   return MOCK_CARS
-    .filter(c => c.id !== car.id && (c.marca === car.marca || c.segmento === car.segmento))
+    .filter(c => c.estado === 'Disponível' && c.id !== car.id && (c.marca === car.marca || c.segmento === car.segmento))
     .slice(0, limit);
 }
 
@@ -175,7 +182,7 @@ export async function getSimilarCars(car: Car, limit = 4): Promise<Car[]> {
  * Obtém marcas presentes no stock
  */
 export async function getBrandsInStock(): Promise<string[]> {
-  const brands = new Set(MOCK_CARS.map(c => c.marca));
+  const brands = new Set(AVAILABLE_CARS.map(c => c.marca));
   return Array.from(brands).sort();
 }
 
@@ -187,21 +194,23 @@ export function calculateMonthlyPayment(
   vehiclePrice: number,
   downPayment: number,
   termMonths: number,
-  interestRate: number = 8 // % ao ano
+  interestRate: number // Taxa anual hipotética escolhida pelo utilizador; não é uma oferta.
 ): { monthlyPayment: number; totalPayment: number; totalInterest: number } {
-  const principal = Math.max(0, vehiclePrice - downPayment);
+  if (![vehiclePrice, downPayment, termMonths, interestRate].every(Number.isFinite) || vehiclePrice < 0 || downPayment < 0 || downPayment > vehiclePrice || !Number.isInteger(termMonths) || termMonths <= 0 || interestRate < 0) {
+    throw new RangeError('Parâmetros inválidos para a simulação.');
+  }
+  const principal = vehiclePrice - downPayment;
   const monthlyRate = interestRate / 100 / 12;
 
   if (monthlyRate === 0) {
     return {
-      monthlyPayment: principal / termMonths,
+      monthlyPayment: Math.round(principal / termMonths * 100) / 100,
       totalPayment: principal,
       totalInterest: 0,
     };
   }
 
-  const payment = principal * (monthlyRate * Math.pow(1 + monthlyRate, termMonths)) /
-                  (Math.pow(1 + monthlyRate, termMonths) - 1);
+  const payment = principal * monthlyRate / -Math.expm1(-termMonths * Math.log1p(monthlyRate));
   const totalPayment = payment * termMonths;
   const totalInterest = totalPayment - principal;
 

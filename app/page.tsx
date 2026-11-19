@@ -22,8 +22,10 @@ import {
   MessageCircle,
 } from 'lucide-react';
 import { siteConfig } from '@/config/site-config';
-import { MOCK_CARS } from '@/lib/types';
+import { AVAILABLE_CARS, matchesModel } from '@/lib/data';
 import { formatPrice, formatKm } from '@/lib/data';
+import { LocationLink } from '@/components/common/LocationLink';
+import { DemoNotice } from '@/components/common/DemoNotice';
 import { CarCard } from '@/components/cars/CarCard';
 import { BrandSurface } from '@/components/ui/BrandSurface';
 import { Button } from '@/components/ui/Button';
@@ -35,18 +37,18 @@ export default function HomePage() {
   const [carouselIndex, setCarouselIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
 
-  // Featured cars for hero carousel (real Ponto Car cars)
+  // Featured cars for hero carousel (demonstration data)
   const featuredCars = useMemo(
-    () => MOCK_CARS.filter((c) => c.destaque),
+    () => AVAILABLE_CARS.filter((c) => c.destaque),
     []
   );
 
   // Single top editorial car
-  const editorialCar = featuredCars[0] || MOCK_CARS[0];
+  const editorialCar = featuredCars[0] || AVAILABLE_CARS[0];
 
   // Auto-advance hero carousel (6 seconds)
   useEffect(() => {
-    if (isPaused || featuredCars.length <= 1) return;
+    if (isPaused || featuredCars.length <= 1 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const interval = setInterval(() => {
       setCarouselIndex((prev) => (prev + 1) % featuredCars.length);
     }, 6000);
@@ -55,35 +57,35 @@ export default function HomePage() {
 
   // Available brands in stock
   const brands = useMemo(
-    () => Array.from(new Set(MOCK_CARS.map((c) => c.marca))).sort(),
+    () => Array.from(new Set(AVAILABLE_CARS.map((c) => c.marca))).sort(),
     []
   );
 
   // Real-time cars count matching the search pill
   const matchingCarsCount = useMemo(() => {
-    return MOCK_CARS.filter((c) => {
+    return AVAILABLE_CARS.filter((c) => {
       if (selectedBrand && c.marca.toLowerCase() !== selectedBrand.toLowerCase()) return false;
-      if (searchModel && !c.modelo.toLowerCase().includes(searchModel.toLowerCase())) return false;
+      if (searchModel && !matchesModel(c, searchModel)) return false;
       return true;
     }).length;
   }, [selectedBrand, searchModel]);
 
   // Cars matching the interactive budget slider (up to 3 cars)
   const budgetCars = useMemo(() => {
-    return MOCK_CARS.filter((c) => c.preco <= budget).slice(0, 3);
+    return AVAILABLE_CARS.filter((c) => c.preco <= budget).slice(0, 3);
   }, [budget]);
 
   // Recent 6 arrivals for the grid section
-  const recentCars = useMemo(() => MOCK_CARS.slice(0, 6), []);
+  const recentCars = useMemo(() => AVAILABLE_CARS.slice(0, 6), []);
 
   // 5 distinct categories without redundant "familiar"
   const typeCounts = useMemo(() => {
     return {
-      citadino: MOCK_CARS.filter((c) => c.segmento === 'Citadino').length,
-      suv: MOCK_CARS.filter((c) => c.segmento === 'SUV').length,
-      carrinha: MOCK_CARS.filter((c) => c.segmento === 'Station Wagon').length,
-      eletrico: MOCK_CARS.filter((c) => c.combustivel === 'Elétrico' || c.combustivel === 'Híbrido').length,
-      automatico: MOCK_CARS.filter((c) => c.caixa === 'Automática').length,
+      citadino: AVAILABLE_CARS.filter((c) => c.segmento === 'Citadino').length,
+      suv: AVAILABLE_CARS.filter((c) => c.segmento === 'SUV').length,
+      carrinha: AVAILABLE_CARS.filter((c) => c.segmento === 'Station Wagon').length,
+      eletrico: AVAILABLE_CARS.filter((c) => c.combustivel === 'Elétrico' || c.combustivel === 'Híbrido').length,
+      automatico: AVAILABLE_CARS.filter((c) => c.caixa === 'Automática').length,
     };
   }, []);
 
@@ -102,11 +104,13 @@ export default function HomePage() {
 
   return (
     <div className="flex flex-col min-h-screen bg-bg-0 text-text">
+      <div className="pt-20"><DemoNotice /></div>
       {/* ========================================================
           1. HERO (Escala Calibrada para 100% e 110% de Zoom em Todos os Ecrãs)
           ======================================================== */}
       <section
         className="relative min-h-[calc(100svh-72px)] lg:max-h-[820px] bg-bg-0 text-text flex flex-col justify-between overflow-hidden pt-20 sm:pt-24 pb-2"
+        onFocusCapture={() => setIsPaused(true)}
         onMouseEnter={() => setIsPaused(true)}
         onMouseLeave={() => setIsPaused(false)}
       >
@@ -152,16 +156,16 @@ export default function HomePage() {
               </p>
 
               {/* Barra de Pesquisa Rápida (~60px de altura) */}
-              <div className="bg-bg-2/95 backdrop-blur-md p-2 rounded-2xl border border-line shadow-card max-w-xl mb-[clamp(8px,1.5vh,14px)] relative h-[56px] sm:h-[60px] flex items-center">
+              <div className="bg-bg-2/95 backdrop-blur-md p-2 rounded-2xl border border-line shadow-card max-w-xl mb-[clamp(8px,1.5vh,14px)] relative sm:h-[60px] flex items-center">
                 {/* Linha vermelha no topo */}
                 <div className="absolute top-0 inset-x-4 h-[1px] bg-gradient-to-r from-transparent via-brand/40 to-transparent"></div>
 
-                <div className="flex items-center gap-2 w-full h-full">
-                  <div className="flex-1 h-full">
-                    <select
+                <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full h-full">
+                  <div className="flex-1 min-w-0 h-full">
+                    <select aria-label="Marca da viatura"
                       value={selectedBrand}
                       onChange={(e) => setSelectedBrand(e.target.value)}
-                      className="w-full h-full bg-bg-3 text-text text-xs sm:text-sm font-semibold rounded-xl px-3 border border-line outline-none focus:border-brand cursor-pointer transition-colors"
+                      className="w-full h-11 sm:h-full bg-bg-3 text-text text-xs sm:text-sm font-semibold rounded-xl px-3 border border-line outline-none focus:border-brand cursor-pointer transition-colors"
                     >
                       <option value="">Todas as marcas</option>
                       {brands.map((b) => (
@@ -172,19 +176,19 @@ export default function HomePage() {
                     </select>
                   </div>
 
-                  <div className="flex-1 h-full">
-                    <input
+                  <div className="flex-1 min-w-0 h-full">
+                    <input aria-label="Modelo da viatura"
                       type="text"
                       placeholder="Modelo"
                       value={searchModel}
                       onChange={(e) => setSearchModel(e.target.value)}
-                      className="w-full h-full bg-bg-3 text-text text-xs sm:text-sm rounded-xl px-3 border border-line outline-none focus:border-brand transition-colors placeholder:text-text-muted/60"
+                      className="w-full h-11 sm:h-full bg-bg-3 text-text text-xs sm:text-sm rounded-xl px-3 border border-line outline-none focus:border-brand transition-colors placeholder:text-text-muted/60"
                     />
                   </div>
 
                   <Link
                     href={`/stock?${selectedBrand ? `marca=${encodeURIComponent(selectedBrand)}&` : ''}${searchModel ? `modelo=${encodeURIComponent(searchModel)}` : ''}`}
-                    className="h-full bg-brand hover:bg-brand-hot text-white font-display font-bold text-xs sm:text-sm px-4 sm:px-5 rounded-xl transition-all flex items-center justify-center gap-1.5 group shadow-brand-sm flex-shrink-0"
+                    className="col-span-2 h-11 sm:h-full bg-brand hover:bg-brand-hot text-white font-display font-bold text-xs sm:text-sm px-4 sm:px-5 rounded-xl transition-all flex items-center justify-center gap-1.5 group shadow-brand-sm flex-shrink-0"
                   >
                     <span>
                       Ver {matchingCarsCount} {matchingCarsCount === 1 ? 'viatura' : 'viaturas'}
@@ -484,7 +488,7 @@ export default function HomePage() {
             <div className="p-3 relative">
               <div className="hidden md:block absolute left-0 top-1/2 -translate-y-1/2 w-[1px] h-8 bg-gradient-to-b from-transparent via-brand to-transparent"></div>
               <span className="font-display font-black text-2xl sm:text-3xl text-text block tracking-tight tabular-nums">
-                {MOCK_CARS.length} <span className="text-brand text-xl">viaturas</span>
+                {AVAILABLE_CARS.length} <span className="text-brand text-xl">viaturas</span>
               </span>
               <span className="text-[11px] uppercase tracking-wider text-text-muted font-bold block mt-0.5">
                 Em stock em Amadora
@@ -658,7 +662,7 @@ export default function HomePage() {
               href="/stock"
               className="inline-flex items-center gap-2 font-display font-bold text-sm text-text hover:text-white transition-colors group"
             >
-              <span>Ver todo o stock ({MOCK_CARS.length} viaturas)</span>
+              <span>Ver todo o stock ({AVAILABLE_CARS.length} viaturas)</span>
               <span className="w-6 h-6 rounded-full bg-brand text-white flex items-center justify-center text-xs group-hover:translate-x-1 transition-transform">
                 <ArrowRight className="w-3.5 h-3.5" />
               </span>
@@ -773,7 +777,7 @@ export default function HomePage() {
                       <ArrowRight className="w-4 h-4" />
                     </Link>
                     <a
-                      href={`https://wa.me/351912339030?text=${encodeURIComponent(
+                      href={`${siteConfig.whatsapp.url}?text=${encodeURIComponent(
                         `Olá! Tenho interesse no ${editorialCar.marca} ${editorialCar.modelo} em destaque (${formatPrice(editorialCar.preco)}).`
                       )}`}
                       target="_blank"
@@ -829,7 +833,7 @@ export default function HomePage() {
                 </div>
 
                 <input
-                  type="range"
+                  type="range" aria-label="Orçamento máximo"
                   min="6000"
                   max="26000"
                   step="500"
@@ -914,7 +918,7 @@ export default function HomePage() {
                   Financiamento Automóvel
                 </h3>
                 <p className="text-text-muted text-xs sm:text-sm leading-relaxed mb-6">
-                  Soluções flexíveis até 120 meses com intermediação de crédito junto das principais financeiras credenciadas. [A confirmar]
+                  Consulte o simulador indicativo e contacte-nos para confirmar as condições de financiamento aplicáveis.
                 </p>
               </div>
               <Link
@@ -974,7 +978,7 @@ export default function HomePage() {
                   Compramos o Seu Carro
                 </h3>
                 <p className="text-text-muted text-xs sm:text-sm leading-relaxed mb-6">
-                  Avaliação presencial ou online sem compromisso. Processo transparente com apoio em toda a transferência documental. [A confirmar]
+                  Avaliação presencial ou online sem compromisso. Contacte-nos para confirmar o processo e a documentação necessária.
                 </p>
               </div>
               <Link
@@ -1098,16 +1102,16 @@ export default function HomePage() {
       <div className="red-divider"></div>
 
       {/* ========================================================
-          9. LOCALIZAÇÃO + MAPA + ESTADO "ABERTO AGORA" (Superfície --bg-1)
+          9. LOCALIZAÇÃO E CONTACTOS (Superfície --bg-1)
           ======================================================== */}
       <section className="py-[clamp(56px,8vh,96px)] bg-bg-1 relative">
         <div className="max-w-[1320px] mx-auto px-6 sm:px-8">
           <div className="grid lg:grid-cols-2 gap-12 items-center">
             <div>
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-bg-2 border border-line shadow-sm mb-4">
-                <span className="w-2 h-2 rounded-full bg-whatsapp animate-pulse"></span>
+                <span className="w-2 h-2 rounded-full bg-brand"></span>
                 <span className="text-[11px] font-bold uppercase tracking-widest text-text">
-                  Aberto Agora
+                  Confirme o horário
                 </span>
               </div>
 
@@ -1135,7 +1139,7 @@ export default function HomePage() {
                   </span>
                   <p className="font-semibold text-text flex items-center gap-1.5">
                     <Clock className="w-4 h-4 text-brand" />
-                    <span>{siteConfig.location.openingHours.weekdays}</span>
+                    <span>{siteConfig.location.openingHours}</span>
                   </p>
                 </div>
 
@@ -1174,19 +1178,7 @@ export default function HomePage() {
 
             {/* Mapa Interativo Dark */}
             <div className="h-80 sm:h-96 rounded-3xl overflow-hidden border border-line shadow-card relative bg-bg-2">
-              <iframe
-                title="Localização do Stand Ponto Car em Amadora"
-                src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d12444.607141517728!2d-9.2392476!3d38.7565103!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0xd1ecc78b3fb8bb7%3A0x6b4f74d75d691e8!2sAmadora%2C%20Portugal!5e0!3m2!1spt-PT!2spt!4v1700000000000!5m2!1spt-PT!2spt"
-                width="100%"
-                height="100%"
-                style={{
-                  border: 0,
-                  filter: 'invert(90%) hue-rotate(180deg) brightness(85%) contrast(120%)',
-                }}
-                allowFullScreen={true}
-                loading="lazy"
-                referrerPolicy="no-referrer-when-downgrade"
-              />
+              <LocationLink />
             </div>
           </div>
         </div>

@@ -1,4 +1,8 @@
 import './globals.css';
+import type { Metadata } from 'next';
+import { siteUrl, canIndexSite, pageMetadata } from '@/lib/seo';
+import { CarSelectionProvider } from '@/components/cars/CarSelection';
+import { DemoNotice } from '@/components/common/DemoNotice';
 import { Outfit, Inter } from 'next/font/google';
 import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
@@ -20,13 +24,15 @@ const inter = Inter({
   weight: ['400', '500', '600', '700'],
 });
 
-export const metadata = {
-  metadataBase: new URL('http://localhost:3000'),
+export const metadata: Metadata = {
+  ...pageMetadata('Comércio Automóvel em Amadora', '/', 'Protótipo Ponto Car. Viaturas e preços de demonstração, sem inventário real.'),
+  metadataBase: siteUrl,
   title: {
     default: `${siteConfig.name} | Viaturas em Amadora`,
     template: `%s | ${siteConfig.name}`,
   },
-  description: 'Stand de viaturas novas e usadas em Amadora. Garantia até 36 meses, financiamento até 120 meses e retoma na hora.',
+  description: 'Protótipo Ponto Car em Amadora. Catálogo ilustrativo, sem inventário real.',
+  robots: { index: canIndexSite, follow: canIndexSite },
   icons: {
     icon: '/logo-dark.svg',
   },
@@ -40,11 +46,14 @@ export default function RootLayout({
   return (
     <html lang="pt-PT" className={`${outfit.variable} ${inter.variable}`}>
       <body className="min-h-screen flex flex-col font-sans bg-bg-0 text-text selection:bg-brand selection:text-white pb-14 sm:pb-0 antialiased">
+        <CarSelectionProvider>
+        <a href="#conteudo" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 z-[100] bg-bg-2 p-3">Saltar para o conteúdo</a>
         <Header />
-        <main className="flex-1">{children}</main>
+        <main id="conteudo" className="flex-1">{children}<DemoNotice /></main>
         <Footer />
         <DevPlaceholderNotice />
         <MobileActionBar />
+        </CarSelectionProvider>
       </body>
     </html>
   );

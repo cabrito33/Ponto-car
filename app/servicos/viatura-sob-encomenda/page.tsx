@@ -1,11 +1,14 @@
 'use client';
 
 import { useState } from 'react';
+import { whatsappMessageUrl, validateContactForm } from '@/lib/contact';
+import { WhatsAppFormNotice } from '@/components/common/WhatsAppFormNotice';
 import { MessageCircle } from 'lucide-react';
 import { siteConfig } from '@/config/site-config';
 import { PageCover } from '@/components/layout/PageCover';
 
 export default function ViaturaSobEncomendaPage() {
+  const [preparedUrl, setPreparedUrl] = useState('');
   const [marca, setMarca] = useState('');
   const [modelo, setModelo] = useState('');
   const [anoMin, setAnoMin] = useState('2018');
@@ -15,8 +18,9 @@ export default function ViaturaSobEncomendaPage() {
   const [telefone, setTelefone] = useState('');
   const [observacoes, setObservacoes] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (!validateContactForm(e.currentTarget)) return;
     const msg = `Olá Ponto Car! Gostaria de encomendar uma viatura:
 - Viatura pretendida: ${marca} ${modelo}
 - A partir do ano: ${anoMin}
@@ -26,7 +30,9 @@ export default function ViaturaSobEncomendaPage() {
 - Nome: ${nome}
 - Telefone: ${telefone}`;
 
-    window.open(`https://wa.me/351912339030?text=${encodeURIComponent(msg)}`, '_blank');
+    const url = whatsappMessageUrl(msg);
+    setPreparedUrl(url);
+    window.open(url, '_blank', 'noopener,noreferrer');
   };
 
   return (
@@ -53,13 +59,13 @@ export default function ViaturaSobEncomendaPage() {
               <span className="w-2 h-2 rounded-full bg-brand"></span>
               Que Carro Procura?
             </h2>
-            <form onSubmit={handleSubmit} className="space-y-4 text-xs font-semibold">
-              <div className="grid grid-cols-2 gap-4">
+            <form aria-describedby="whatsapp-form-notice" onInput={(e) => { const field = e.target; if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.setCustomValidity(''); setPreparedUrl(''); }} onSubmit={handleSubmit} className="space-y-4 text-xs font-semibold">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
+                  <label htmlFor="marca" className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
                     Marca *
                   </label>
-                  <input
+                  <input id="marca" name="marca" maxLength={120}
                     type="text"
                     required
                     placeholder="Ex: Mercedes, Audi"
@@ -69,10 +75,10 @@ export default function ViaturaSobEncomendaPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
+                  <label htmlFor="modelo" className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
                     Modelo *
                   </label>
-                  <input
+                  <input id="modelo" name="modelo" maxLength={120}
                     type="text"
                     required
                     placeholder="Ex: Classe A, A4"
@@ -83,12 +89,12 @@ export default function ViaturaSobEncomendaPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
+                  <label htmlFor="anoMin" className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
                     Ano Mínimo
                   </label>
-                  <input
+                  <input id="anoMin" name="anoMin" step="1" min="1886" max={new Date().getFullYear() + 1}
                     type="number"
                     placeholder="Ex: 2018"
                     value={anoMin}
@@ -97,10 +103,10 @@ export default function ViaturaSobEncomendaPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
+                  <label htmlFor="orcamento" className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
                     Orçamento Máx (€)
                   </label>
-                  <input
+                  <input id="orcamento" name="orcamento" step="1" min="1" max="10000000"
                     type="number"
                     placeholder="Ex: 25000"
                     value={orcamento}
@@ -111,10 +117,10 @@ export default function ViaturaSobEncomendaPage() {
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
+                <label htmlFor="combustivel" className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
                   Combustível
                 </label>
-                <select
+                <select id="combustivel" name="combustivel"
                   value={combustivel}
                   onChange={(e) => setCombustivel(e.target.value)}
                   className="w-full px-3 py-2.5 border border-line rounded-xl font-semibold text-text focus:border-brand outline-none bg-bg-3 transition-colors"
@@ -128,10 +134,10 @@ export default function ViaturaSobEncomendaPage() {
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
+                <label htmlFor="observacoes" className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
                   Opcionais ou Detalhes
                 </label>
-                <textarea
+                <textarea id="observacoes" name="observacoes" maxLength={2000}
                   rows={2}
                   placeholder="Ex: Caixa automática, GPS, teto panorâmico..."
                   value={observacoes}
@@ -141,12 +147,12 @@ export default function ViaturaSobEncomendaPage() {
               </div>
 
               <div className="pt-2 border-t border-line">
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
+                    <label htmlFor="nome" className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
                       O seu Nome *
                     </label>
-                    <input
+                    <input id="nome" name="nome" autoComplete="name" maxLength={120}
                       type="text"
                       required
                       placeholder="Nome completo"
@@ -156,10 +162,10 @@ export default function ViaturaSobEncomendaPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
+                    <label htmlFor="telefone" className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
                       Telefone *
                     </label>
-                    <input
+                    <input id="telefone" name="telefone" autoComplete="tel" maxLength={24}
                       type="tel"
                       required
                       placeholder="912 345 678"
@@ -171,12 +177,13 @@ export default function ViaturaSobEncomendaPage() {
                 </div>
               </div>
 
+              <WhatsAppFormNotice url={preparedUrl} />
               <button
                 type="submit"
                 className="w-full py-4 bg-whatsapp hover:brightness-105 text-white font-bold rounded-2xl transition-all shadow-sm text-xs uppercase tracking-wider mt-4 flex items-center justify-center gap-2"
               >
                 <MessageCircle className="w-4 h-4 fill-white" />
-                <span>Enviar Pedido de Procura no WhatsApp</span>
+                <span>Continuar no WhatsApp</span>
               </button>
             </form>
           </div>

@@ -1,10 +1,10 @@
 # Ponto Car Website
 
-Website oficial do stand automóvel **Ponto Car** (Amadora, Portugal) — Pinheiro & Barradas Lda (NIF 519369491).
+Protótipo do website **Ponto Car** (Amadora, Portugal), com identidade premium dark preservada. O catálogo é exclusivamente de demonstração; não representa stock real nem ofertas comerciais. Não existe backend de pedidos.
 
 ## Identidade Visual & Design System
-- **Cor Principal:** Vermelho Ponto Car (`#E30613`, `--brand`).
-- **Neutros:** Preto quente (`#0E0E10`), Grafite (`#1A1A1E`), Off-White (`#F6F5F3`) e Branco (`#FFFFFF`).
+- **Cor Principal:** Vermelho Ponto Car (`#E01F29`, `--brand`).
+- **Neutros:** Preto (`#060607`), grafite (`#131316`), texto (`#F4F2EF`) e cinzento (`#A7ABB2`).
 - **Verde:** Usado exclusivamente no canal WhatsApp oficial (`#25D366`).
 - **Assinatura Visual:** O motivo do "Ponto" vermelho (título do hero `Que carro procura●`, marcadores de secção, indicador de status ativo, orbe de luz no hero, botões com ponto de avanço).
 - **Tipografia:** `Outfit` (Headings com peso 700-900) e `Inter` (Corpo de texto) via `next/font/google`.
@@ -18,12 +18,25 @@ Website oficial do stand automóvel **Ponto Car** (Amadora, Portugal) — Pinhei
 - **Fotos de Placeholders:** Fotografias profissionais de alta resolução de viaturas reais descarregadas livres de direitos de Unsplash (`public/placeholders/` e `public/images/services/`) com enquadramento proporcional 4:3 consistente. Serão substituídas progressivamente pelas fotografias das viaturas reais à medida que derem entrada no stand.
 - **Logótipo:** Imagem oficial `public/logo.png`.
 
-## Factos a Confirmar com o Stand (Placeholders Explícitos)
-Em cumprimento das diretrizes de rigor (nada de factos inventados), os seguintes dados foram assinalados como `[A confirmar com o stand]` em `src/config/site-config.ts`:
-1. Morada exata em Amadora (a anterior morada fictícia foi removida).
-2. Horário formal de funcionamento de segunda a sábado.
-3. Endereço de email institucional.
-4. Ano de fundação / histórico institucional.
+## Informação e validação
+
+Contactos centralizados em `src/config/site-config.ts`, publicados na [fonte oficial](https://www.pontocar.pt/contactos), consultada em 18-11-2026: +351 912 339 030, vendas@pontocar.pt, Rua Comandante Ramiro Correia Nº2C Loja, 2700-206 Amadora. Continuam sujeitos a confirmação pelo proprietário. Horários, histórico, condições comerciais e textos jurídicos carecem de validação.
+
+Consulte [a auditoria da fase 1](docs/auditoria-fase-1.md) para decisões, testes, riscos e pendências. As atribuições de origem/licença das fotografias acima são documentação herdada, não foram revalidadas nesta fase e não comprovam disponibilidade atual.
+
+## SEO e ambiente
+
+Copie `.env.example` para `.env.local` se precisar de configurar `NEXT_PUBLIC_SITE_URL`. Use a origem validada do protótipo. Sem essa variável, a compilação usa `https://$VERCEL_URL`, depois `https://$VERCEL_PROJECT_PRODUCTION_URL`; sem contexto de alojamento usa localhost apenas para execução local. A configuração pública não deve conter segredos. Valores inválidos impedem a compilação.
+
+Todas as páginas têm `noindex,nofollow` enquanto `isDemoCatalog` em `src/lib/seo.ts` for `true`, mesmo com `SITE_INDEXING_ENABLED=true`. O sitemap fica vazio. O robots permite rastreio para que os motores consigam ler `noindex`; não se confunde bloqueio de rastreio com remoção do índice.
+
+A mudança futura para `https://pontocar.pt` exige validação do domínio pelo proprietário, stock real validado, revisão jurídica e atualização deliberada da configuração de indexação. Não basta mudar o URL. Esta PR não altera domínios nem efetua deploy.
+
+## Funcionalidades sem backend
+
+Os três formulários validam campos e abrem uma mensagem preparada no WhatsApp. O visitante tem de enviar manualmente; não existe confirmação de receção. Os dados não são persistidos pelo site, mas passam no URL ao WhatsApp quando se continua.
+
+Favoritos e comparação (até três viaturas) estão disponíveis em `/selecionadas`. A seleção existe apenas em memória e mantém-se entre navegações internas; recarregar/fechar a página apaga-a. Não utiliza cookies nem armazenamento persistente.
 
 ## Como Executar Localmente
 ```bash
@@ -36,4 +49,16 @@ Para gerar o build de produção:
 npm run build
 npm run start
 ```
-"# Ponto-car" 
+## Verificação
+
+```bash
+npm run lint
+npx tsc --noEmit
+npm test
+npm run build
+# Noutro terminal, depois do build:
+npm run start -- --hostname 127.0.0.1
+npm run test:smoke
+```
+
+`test:smoke` verifica respostas HTTP/HTML e imagens, não substitui testes num navegador. Pode definir `TEST_ORIGIN` para outra porta local. A imagem Open Graph estática pode ser regenerada com `node scripts/generate-og.cjs` usando o Sharp já instalado.

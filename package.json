@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test": "node --test tests/critical.test.cjs",
+    "test:smoke": "node --test tests/smoke.test.cjs"
   },
   "dependencies": {
     "autoprefixer": "10.4.16",

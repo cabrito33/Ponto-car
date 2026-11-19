@@ -23,7 +23,6 @@ export interface Car {
   ivaDedutivel: boolean;
   livroRevisoes: boolean;
   garantiaMeses: number;
-  garantiameses?: number;
   destaque?: boolean;
   imagens: string[];
   equipamento: string[];
@@ -31,7 +30,8 @@ export interface Car {
   dataEntrada: string; // ISO format
 }
 
-// REAL PONTO CAR CARS & REALISTIC STOCK DATA
+// DEMONSTRAÇÃO: todos os registos, preços e características carecem de validação.
+// Não representam inventário real nem ofertas comerciais.
 export const MOCK_CARS: Car[] = [
   {
     id: '1',
@@ -56,7 +56,6 @@ export const MOCK_CARS: Car[] = [
     ivaDedutivel: false,
     livroRevisoes: true,
     garantiaMeses: 36,
-    garantiameses: 36,
     destaque: true,
     imagens: ['/placeholders/opel-astra.jpg'],
     equipamento: [
@@ -94,7 +93,6 @@ export const MOCK_CARS: Car[] = [
     ivaDedutivel: false,
     livroRevisoes: true,
     garantiaMeses: 36,
-    garantiameses: 36,
     destaque: true,
     imagens: ['/placeholders/vw-up.jpg'],
     equipamento: [
@@ -132,7 +130,6 @@ export const MOCK_CARS: Car[] = [
     ivaDedutivel: false,
     livroRevisoes: true,
     garantiaMeses: 36,
-    garantiameses: 36,
     destaque: true,
     imagens: ['/placeholders/mercedes-c200.jpg'],
     equipamento: [
@@ -169,7 +166,6 @@ export const MOCK_CARS: Car[] = [
     ivaDedutivel: false,
     livroRevisoes: true,
     garantiaMeses: 36,
-    garantiameses: 36,
     destaque: true,
     imagens: ['/placeholders/vw-sharan.jpg'],
     equipamento: [
@@ -206,7 +202,6 @@ export const MOCK_CARS: Car[] = [
     ivaDedutivel: false,
     livroRevisoes: true,
     garantiaMeses: 36,
-    garantiameses: 36,
     imagens: ['/placeholders/bmw-218.jpg'],
     equipamento: ['Ar condicionado automático', 'Sensores de estacionamento', 'Navegação GPS', 'Cruise Control', 'Jantes de liga leve 17"'],
     descricao: 'BMW 218 Active Tourer Sport Line em ótimo estado geral, condução desportiva com a versatilidade de um monovolume premium.',
@@ -236,7 +231,6 @@ export const MOCK_CARS: Car[] = [
     ivaDedutivel: true,
     livroRevisoes: true,
     garantiaMeses: 36,
-    garantiameses: 36,
     imagens: ['/placeholders/audi-a4.jpg'],
     equipamento: ['Faróis LED', 'Cockpit Virtual', 'Estofos desportivos em pele', 'Sensores dianteiros e traseiros', 'Apple CarPlay / Android Auto'],
     descricao: 'Audi A4 Avant S-Line muito bem estimada, caixa automática S-Tronic, garantia total e IVA dedutível.',
@@ -265,7 +259,6 @@ export const MOCK_CARS: Car[] = [
     ivaDedutivel: false,
     livroRevisoes: true,
     garantiaMeses: 36,
-    garantiameses: 36,
     imagens: ['/placeholders/vw-golf.jpg'],
     equipamento: ['Painel digital', 'Lane Assist', 'Ecrã táctil 10"', 'Carregador por indução', 'Volante multifunções'],
     descricao: 'Golf 8 em estado irrepreensível, tecnologia recente, muito económico e com apenas 68.000 km.',
@@ -294,7 +287,6 @@ export const MOCK_CARS: Car[] = [
     ivaDedutivel: false,
     livroRevisoes: true,
     garantiaMeses: 36,
-    garantiameses: 36,
     imagens: ['/placeholders/toyota-corolla.jpg'],
     equipamento: ['Toyota Safety Sense', 'Câmara de marcha-atrás', 'Keyless Go', 'Ar condicionado bi-zona', 'Jantes bi-tom 17"'],
     descricao: 'Híbrido de referência com consumos médios inferiores a 4.5L/100km e fiabilidade lendária Toyota.',
@@ -324,7 +316,6 @@ export const MOCK_CARS: Car[] = [
     ivaDedutivel: false,
     livroRevisoes: true,
     garantiaMeses: 36,
-    garantiameses: 36,
     imagens: ['/placeholders/peugeot-208.jpg'],
     equipamento: ['i-Cockpit 3D', 'Sensores de estacionamento', 'Faróis Full LED', 'Travão elétrico', 'Mirror Screen'],
     descricao: 'Citadino desportivo com visual moderno, quilometragem baixa e excelente equipamento Allure.',
@@ -353,7 +344,6 @@ export const MOCK_CARS: Car[] = [
     ivaDedutivel: true,
     livroRevisoes: true,
     garantiaMeses: 36,
-    garantiameses: 36,
     imagens: ['/placeholders/renault-clio.jpg'],
     equipamento: ['Pack R.S. Line desportivo', 'Câmara 360', 'Easy Link 9.3"', 'Jantes 17" Magny-Cours'],
     descricao: 'Versão de topo com acabamento R.S. Line, apenas 39.000 km e IVA dedutível.',
@@ -382,7 +372,6 @@ export const MOCK_CARS: Car[] = [
     ivaDedutivel: false,
     livroRevisoes: true,
     garantiaMeses: 36,
-    garantiameses: 36,
     imagens: ['/placeholders/nissan-qashqai.jpg'],
     equipamento: ['Câmaras 360º Around View', 'Navegação GPS', 'Teto panorâmico', 'Sensores de estacionamento', 'Vidros escurecidos'],
     descricao: 'SUV confortável e versátil, motor turbo potente e muito económico, histórico completo.',
@@ -411,7 +400,6 @@ export const MOCK_CARS: Car[] = [
     ivaDedutivel: false,
     livroRevisoes: true,
     garantiaMeses: 36,
-    garantiameses: 36,
     imagens: ['/placeholders/bmw-116.jpg'],
     equipamento: ['Pack Desportivo M', 'Bancos desportivos M', 'BMW Live Cockpit Professional', 'Faróis LED adaptativos'],
     descricao: 'BMW Série 1 nova geração com pacote M Sport completo. Viatura atualmente reservada.',

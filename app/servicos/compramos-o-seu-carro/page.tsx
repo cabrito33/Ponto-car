@@ -1,11 +1,14 @@
 'use client';
 
 import { useState } from 'react';
+import { whatsappMessageUrl, validateContactForm } from '@/lib/contact';
+import { WhatsAppFormNotice } from '@/components/common/WhatsAppFormNotice';
 import { MessageCircle, Phone, Check } from 'lucide-react';
 import { siteConfig } from '@/config/site-config';
 import { PageCover } from '@/components/layout/PageCover';
 
 export default function CompramosOSeuCarroPage() {
+  const [preparedUrl, setPreparedUrl] = useState('');
   const [marca, setMarca] = useState('');
   const [modelo, setModelo] = useState('');
   const [ano, setAno] = useState('');
@@ -14,8 +17,9 @@ export default function CompramosOSeuCarroPage() {
   const [nome, setNome] = useState('');
   const [telefone, setTelefone] = useState('');
 
-  const handleWhatsAppSubmit = (e: React.FormEvent) => {
+  const handleWhatsAppSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (!validateContactForm(e.currentTarget)) return;
     const msg = `Olá Ponto Car! Gostaria de pedir uma avaliação para o meu carro:
 - Marca/Modelo: ${marca} ${modelo}
 - Ano: ${ano}
@@ -24,7 +28,9 @@ export default function CompramosOSeuCarroPage() {
 - Meu Nome: ${nome}
 - Telefone: ${telefone}`;
 
-    window.open(`https://wa.me/351912339030?text=${encodeURIComponent(msg)}`, '_blank');
+    const url = whatsappMessageUrl(msg);
+    setPreparedUrl(url);
+    window.open(url, '_blank', 'noopener,noreferrer');
   };
 
   return (
@@ -51,12 +57,12 @@ export default function CompramosOSeuCarroPage() {
               <span className="w-2 h-2 rounded-full bg-brand"></span>
               Pedir Avaliação Gratuita
             </h2>
-            <form onSubmit={handleWhatsAppSubmit} className="space-y-4 text-xs font-semibold">
+            <form aria-describedby="whatsapp-form-notice" onInput={(e) => { const field = e.target; if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.setCustomValidity(''); setPreparedUrl(''); }} onSubmit={handleWhatsAppSubmit} className="space-y-4 text-xs font-semibold">
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
+                <label htmlFor="marca" className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
                   Marca da Viatura *
                 </label>
-                <input
+                <input id="marca" name="marca" maxLength={120}
                   type="text"
                   required
                   placeholder="Ex: Opel, Volkswagen, BMW"
@@ -67,10 +73,10 @@ export default function CompramosOSeuCarroPage() {
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
+                <label htmlFor="modelo" className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
                   Modelo & Versão *
                 </label>
-                <input
+                <input id="modelo" name="modelo" maxLength={120}
                   type="text"
                   required
                   placeholder="Ex: Astra 1.6 CDTI, Golf VII"
@@ -80,12 +86,12 @@ export default function CompramosOSeuCarroPage() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
+                  <label htmlFor="ano" className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
                     Ano *
                   </label>
-                  <input
+                  <input id="ano" name="ano" step="1" min="1886" max={new Date().getFullYear() + 1}
                     type="number"
                     required
                     placeholder="Ex: 2017"
@@ -95,10 +101,10 @@ export default function CompramosOSeuCarroPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
+                  <label htmlFor="km" className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
                     Quilómetros *
                   </label>
-                  <input
+                  <input id="km" name="km" step="1" min="0" max="10000000"
                     type="number"
                     required
                     placeholder="Ex: 140000"
@@ -110,10 +116,10 @@ export default function CompramosOSeuCarroPage() {
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
+                <label htmlFor="combustivel" className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
                   Combustível
                 </label>
-                <select
+                <select id="combustivel" name="combustivel"
                   value={combustivel}
                   onChange={(e) => setCombustivel(e.target.value)}
                   className="w-full px-3 py-2.5 border border-line rounded-xl font-semibold text-text focus:border-brand outline-none bg-bg-3 transition-colors"
@@ -127,12 +133,12 @@ export default function CompramosOSeuCarroPage() {
               </div>
 
               <div className="pt-2 border-t border-line">
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
+                    <label htmlFor="nome" className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
                       O seu Nome *
                     </label>
-                    <input
+                    <input id="nome" name="nome" autoComplete="name" maxLength={120}
                       type="text"
                       required
                       placeholder="Nome completo"
@@ -142,10 +148,10 @@ export default function CompramosOSeuCarroPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
+                    <label htmlFor="telefone" className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
                       Telefone *
                     </label>
-                    <input
+                    <input id="telefone" name="telefone" autoComplete="tel" maxLength={24}
                       type="tel"
                       required
                       placeholder="912 345 678"
@@ -157,12 +163,13 @@ export default function CompramosOSeuCarroPage() {
                 </div>
               </div>
 
+              <WhatsAppFormNotice url={preparedUrl} />
               <button
                 type="submit"
                 className="w-full py-4 bg-whatsapp hover:brightness-105 text-white font-bold rounded-2xl transition-all shadow-sm text-xs uppercase tracking-wider mt-4 flex items-center justify-center gap-2"
               >
                 <MessageCircle className="w-4 h-4 fill-white" />
-                <span>Enviar Dados no WhatsApp</span>
+                <span>Continuar no WhatsApp</span>
               </button>
             </form>
           </div>
@@ -189,7 +196,7 @@ export default function CompramosOSeuCarroPage() {
                   </span>
                   <div>
                     <strong className="text-text block font-bold">Pagamento Ágil</strong>
-                    Transferência bancária segura com total transparência. [A confirmar]
+                    Confirme os meios e prazos de pagamento com o stand.
                   </div>
                 </li>
                 <li className="flex gap-3">
