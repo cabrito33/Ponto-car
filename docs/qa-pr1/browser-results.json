@@ -1,0 +1,529 @@
+{
+  "browser": "159.0.8154.6",
+  "origin": "http://127.0.0.1:3000",
+  "checks": [
+    {
+      "type": "layout",
+      "width": 320,
+      "route": "/",
+      "viewport": 320,
+      "content": 320
+    },
+    {
+      "type": "layout",
+      "width": 320,
+      "route": "/stock",
+      "viewport": 320,
+      "content": 320
+    },
+    {
+      "type": "layout",
+      "width": 320,
+      "route": "/stock/mercedes-benz-c200-d-avantgarde-2015",
+      "viewport": 320,
+      "content": 320
+    },
+    {
+      "type": "layout",
+      "width": 320,
+      "route": "/stock/bmw-116-d-m-sport-2019",
+      "viewport": 320,
+      "content": 320
+    },
+    {
+      "type": "layout",
+      "width": 320,
+      "route": "/selecionadas",
+      "viewport": 320,
+      "content": 320
+    },
+    {
+      "type": "layout",
+      "width": 320,
+      "route": "/contactos",
+      "viewport": 320,
+      "content": 320
+    },
+    {
+      "type": "layout",
+      "width": 320,
+      "route": "/servicos",
+      "viewport": 320,
+      "content": 320
+    },
+    {
+      "type": "layout",
+      "width": 320,
+      "route": "/servicos/compramos-o-seu-carro",
+      "viewport": 320,
+      "content": 320
+    },
+    {
+      "type": "layout",
+      "width": 320,
+      "route": "/servicos/viatura-sob-encomenda",
+      "viewport": 320,
+      "content": 320
+    },
+    {
+      "type": "layout",
+      "width": 320,
+      "route": "/servicos/financiamento",
+      "viewport": 320,
+      "content": 320
+    },
+    {
+      "type": "layout",
+      "width": 320,
+      "route": "/sobre-nos",
+      "viewport": 320,
+      "content": 320
+    },
+    {
+      "type": "layout",
+      "width": 320,
+      "route": "/politica-de-privacidade",
+      "viewport": 320,
+      "content": 320
+    },
+    {
+      "type": "layout",
+      "width": 320,
+      "route": "/politica-de-cookies",
+      "viewport": 320,
+      "content": 320
+    },
+    {
+      "type": "layout",
+      "width": 320,
+      "route": "/termos-de-uso",
+      "viewport": 320,
+      "content": 320
+    },
+    {
+      "type": "layout",
+      "width": 320,
+      "route": "order-after-submit",
+      "viewport": 320,
+      "content": 320
+    },
+    {
+      "type": "order",
+      "width": 320,
+      "invalidCases": 14,
+      "lowerAndUpperBounds": true,
+      "realPopupIntercepted": true,
+      "blockedPopupFallback": true,
+      "valuesPreserved": true
+    },
+    {
+      "type": "layout",
+      "width": 320,
+      "route": "finance-after-interaction",
+      "viewport": 320,
+      "content": 320
+    },
+    {
+      "type": "finance",
+      "width": 320,
+      "fullEntry": true,
+      "reducedPriceClamp": true,
+      "rangeBounds": true,
+      "allTerms": true,
+      "indicativeDisclosure": true
+    },
+    {
+      "type": "layout",
+      "width": 390,
+      "route": "/",
+      "viewport": 390,
+      "content": 390
+    },
+    {
+      "type": "layout",
+      "width": 390,
+      "route": "/stock",
+      "viewport": 390,
+      "content": 390
+    },
+    {
+      "type": "layout",
+      "width": 390,
+      "route": "/stock/mercedes-benz-c200-d-avantgarde-2015",
+      "viewport": 390,
+      "content": 390
+    },
+    {
+      "type": "layout",
+      "width": 390,
+      "route": "/stock/bmw-116-d-m-sport-2019",
+      "viewport": 390,
+      "content": 390
+    },
+    {
+      "type": "layout",
+      "width": 390,
+      "route": "/selecionadas",
+      "viewport": 390,
+      "content": 390
+    },
+    {
+      "type": "layout",
+      "width": 390,
+      "route": "/contactos",
+      "viewport": 390,
+      "content": 390
+    },
+    {
+      "type": "layout",
+      "width": 390,
+      "route": "/servicos",
+      "viewport": 390,
+      "content": 390
+    },
+    {
+      "type": "layout",
+      "width": 390,
+      "route": "/servicos/compramos-o-seu-carro",
+      "viewport": 390,
+      "content": 390
+    },
+    {
+      "type": "layout",
+      "width": 390,
+      "route": "/servicos/viatura-sob-encomenda",
+      "viewport": 390,
+      "content": 390
+    },
+    {
+      "type": "layout",
+      "width": 390,
+      "route": "/servicos/financiamento",
+      "viewport": 390,
+      "content": 390
+    },
+    {
+      "type": "layout",
+      "width": 390,
+      "route": "/sobre-nos",
+      "viewport": 390,
+      "content": 390
+    },
+    {
+      "type": "layout",
+      "width": 390,
+      "route": "/politica-de-privacidade",
+      "viewport": 390,
+      "content": 390
+    },
+    {
+      "type": "layout",
+      "width": 390,
+      "route": "/politica-de-cookies",
+      "viewport": 390,
+      "content": 390
+    },
+    {
+      "type": "layout",
+      "width": 390,
+      "route": "/termos-de-uso",
+      "viewport": 390,
+      "content": 390
+    },
+    {
+      "type": "layout",
+      "width": 390,
+      "route": "order-after-submit",
+      "viewport": 390,
+      "content": 390
+    },
+    {
+      "type": "order",
+      "width": 390,
+      "invalidCases": 14,
+      "lowerAndUpperBounds": true,
+      "realPopupIntercepted": true,
+      "blockedPopupFallback": true,
+      "valuesPreserved": true
+    },
+    {
+      "type": "layout",
+      "width": 390,
+      "route": "finance-after-interaction",
+      "viewport": 390,
+      "content": 390
+    },
+    {
+      "type": "finance",
+      "width": 390,
+      "fullEntry": true,
+      "reducedPriceClamp": true,
+      "rangeBounds": true,
+      "allTerms": true,
+      "indicativeDisclosure": true
+    },
+    {
+      "type": "layout",
+      "width": 768,
+      "route": "/",
+      "viewport": 768,
+      "content": 768
+    },
+    {
+      "type": "layout",
+      "width": 768,
+      "route": "/stock",
+      "viewport": 768,
+      "content": 768
+    },
+    {
+      "type": "layout",
+      "width": 768,
+      "route": "/stock/mercedes-benz-c200-d-avantgarde-2015",
+      "viewport": 768,
+      "content": 768
+    },
+    {
+      "type": "layout",
+      "width": 768,
+      "route": "/stock/bmw-116-d-m-sport-2019",
+      "viewport": 768,
+      "content": 768
+    },
+    {
+      "type": "layout",
+      "width": 768,
+      "route": "/selecionadas",
+      "viewport": 768,
+      "content": 768
+    },
+    {
+      "type": "layout",
+      "width": 768,
+      "route": "/contactos",
+      "viewport": 768,
+      "content": 768
+    },
+    {
+      "type": "layout",
+      "width": 768,
+      "route": "/servicos",
+      "viewport": 768,
+      "content": 768
+    },
+    {
+      "type": "layout",
+      "width": 768,
+      "route": "/servicos/compramos-o-seu-carro",
+      "viewport": 768,
+      "content": 768
+    },
+    {
+      "type": "layout",
+      "width": 768,
+      "route": "/servicos/viatura-sob-encomenda",
+      "viewport": 768,
+      "content": 768
+    },
+    {
+      "type": "layout",
+      "width": 768,
+      "route": "/servicos/financiamento",
+      "viewport": 768,
+      "content": 768
+    },
+    {
+      "type": "layout",
+      "width": 768,
+      "route": "/sobre-nos",
+      "viewport": 768,
+      "content": 768
+    },
+    {
+      "type": "layout",
+      "width": 768,
+      "route": "/politica-de-privacidade",
+      "viewport": 768,
+      "content": 768
+    },
+    {
+      "type": "layout",
+      "width": 768,
+      "route": "/politica-de-cookies",
+      "viewport": 768,
+      "content": 768
+    },
+    {
+      "type": "layout",
+      "width": 768,
+      "route": "/termos-de-uso",
+      "viewport": 768,
+      "content": 768
+    },
+    {
+      "type": "layout",
+      "width": 768,
+      "route": "order-after-submit",
+      "viewport": 768,
+      "content": 768
+    },
+    {
+      "type": "order",
+      "width": 768,
+      "invalidCases": 14,
+      "lowerAndUpperBounds": true,
+      "realPopupIntercepted": true,
+      "blockedPopupFallback": true,
+      "valuesPreserved": true
+    },
+    {
+      "type": "layout",
+      "width": 768,
+      "route": "finance-after-interaction",
+      "viewport": 768,
+      "content": 768
+    },
+    {
+      "type": "finance",
+      "width": 768,
+      "fullEntry": true,
+      "reducedPriceClamp": true,
+      "rangeBounds": true,
+      "allTerms": true,
+      "indicativeDisclosure": true
+    },
+    {
+      "type": "layout",
+      "width": 1440,
+      "route": "/",
+      "viewport": 1440,
+      "content": 1440
+    },
+    {
+      "type": "layout",
+      "width": 1440,
+      "route": "/stock",
+      "viewport": 1440,
+      "content": 1440
+    },
+    {
+      "type": "layout",
+      "width": 1440,
+      "route": "/stock/mercedes-benz-c200-d-avantgarde-2015",
+      "viewport": 1440,
+      "content": 1440
+    },
+    {
+      "type": "layout",
+      "width": 1440,
+      "route": "/stock/bmw-116-d-m-sport-2019",
+      "viewport": 1440,
+      "content": 1440
+    },
+    {
+      "type": "layout",
+      "width": 1440,
+      "route": "/selecionadas",
+      "viewport": 1440,
+      "content": 1440
+    },
+    {
+      "type": "layout",
+      "width": 1440,
+      "route": "/contactos",
+      "viewport": 1440,
+      "content": 1440
+    },
+    {
+      "type": "layout",
+      "width": 1440,
+      "route": "/servicos",
+      "viewport": 1440,
+      "content": 1440
+    },
+    {
+      "type": "layout",
+      "width": 1440,
+      "route": "/servicos/compramos-o-seu-carro",
+      "viewport": 1440,
+      "content": 1440
+    },
+    {
+      "type": "layout",
+      "width": 1440,
+      "route": "/servicos/viatura-sob-encomenda",
+      "viewport": 1440,
+      "content": 1440
+    },
+    {
+      "type": "layout",
+      "width": 1440,
+      "route": "/servicos/financiamento",
+      "viewport": 1440,
+      "content": 1440
+    },
+    {
+      "type": "layout",
+      "width": 1440,
+      "route": "/sobre-nos",
+      "viewport": 1440,
+      "content": 1440
+    },
+    {
+      "type": "layout",
+      "width": 1440,
+      "route": "/politica-de-privacidade",
+      "viewport": 1440,
+      "content": 1440
+    },
+    {
+      "type": "layout",
+      "width": 1440,
+      "route": "/politica-de-cookies",
+      "viewport": 1440,
+      "content": 1440
+    },
+    {
+      "type": "layout",
+      "width": 1440,
+      "route": "/termos-de-uso",
+      "viewport": 1440,
+      "content": 1440
+    },
+    {
+      "type": "layout",
+      "width": 1440,
+      "route": "order-after-submit",
+      "viewport": 1440,
+      "content": 1440
+    },
+    {
+      "type": "order",
+      "width": 1440,
+      "invalidCases": 14,
+      "lowerAndUpperBounds": true,
+      "realPopupIntercepted": true,
+      "blockedPopupFallback": true,
+      "valuesPreserved": true
+    },
+    {
+      "type": "layout",
+      "width": 1440,
+      "route": "finance-after-interaction",
+      "viewport": 1440,
+      "content": 1440
+    },
+    {
+      "type": "finance",
+      "width": 1440,
+      "fullEntry": true,
+      "reducedPriceClamp": true,
+      "rangeBounds": true,
+      "allTerms": true,
+      "indicativeDisclosure": true
+    }
+  ],
+  "console": [],
+  "pageErrors": [],
+  "failedRequests": []
+}

@@ -147,4 +147,50 @@ A migração segue o [guia oficial Next 15](https://nextjs.org/docs/app/guides/u
 
 Capturas de homepage, catálogo, ficha, seleção e contactos foram inspecionadas: tema dark, imagens, tipografia, cartões e alinhamento mantidos nas vistas observadas. Não houve comparação automática de píxeis nem validação visual completa de todas as rotas. Os testes a 320/768 px, Safari, dispositivos físicos e leitores de ecrã não foram repetidos após a migração. Não foi enviada nenhuma mensagem final ao stand.
 
-**Estado de entrega:** correções implementadas e verificações automatizadas locais e na CI aprovadas. **Ainda não se declara a PR pronta para merge**: falta concluir a validação visual/funcional restante e esclarecer/corrigir a integração Cloudflare Workers inexistente (falha anterior à revisão). Essa configuração externa não foi alterada. As pendências comerciais/jurídicas e de stock real acima continuam a impedir uma declaração de prontidão para produção. Não houve merge nem alteração manual da produção.
+**Estado nesta etapa (substituído pela revisão final abaixo):** faltava concluir a validação de navegador e esclarecer o check externo Cloudflare. Essa configuração externa não foi alterada.
+
+## Revisão final antes do merge — 19-11-2026
+
+Código da aplicação revisto: `e3b4ed6034b9d1e8b12fab408bdf852c75cff820`, confirmado como último commit remoto no início desta revisão. Esta etapa acrescenta apenas testes e evidências/documentação; não modifica frontend, design, dependências, dados ou configuração remota.
+
+### Navegador: pendências concluídas
+
+Foi usado Chromium 159.0.8154.6 via Playwright 1.65.1, instalado numa pasta temporária externa ao repositório. A suite reproduzível está em `tests/browser-review.test.cjs`. **12 testes passaram**, três por largura: **320, 390, 768 e 1440 px**, altura 900 px. Contextos isolados, locale pt-PT, toque/viewport móvel em 320/390. Não são dispositivos físicos.
+
+- **56 visitas (14 rotas × 4 larguras):** homepage, catálogo, duas fichas (incluindo reservada), seleção, contactos, serviços, retoma, encomenda, financiamento, sobre nós e três páginas legais. Respostas 200, imagens carregadas/descodificadas, um main/h1/aviso global e ausência de overflow horizontal da página.
+- **Consola e hidratação:** zero mensagens de erro/warning, zero exceções JavaScript e zero recursos HTTP falhados nos fluxos executados; os listeners estavam ligados antes de cada navegação. Não foram observados erros de hidratação.
+- **Encomenda, em cada largura:** campos obrigatórios vazios; marca/modelo/nome só com espaços; telefone alfabético, com 8 e 16 dígitos; ano abaixo de 1886/acima do máximo e fracionário; orçamento negativo, zero, acima de 10 milhões e fracionário. Os **14 casos inválidos por largura** impediram a abertura do WhatsApp. Limites válidos 1886/ano seguinte, 1/10 milhões e telefone com 9/15 dígitos aceites. Campos numéricos opcionais vazios aceites.
+- **Encaminhamento:** popup real criado com navegação externa interceptada localmente; mensagem com acentos, `&` e newline preservada no URL. Nome manteve-se preenchido, o estado não confirmou envio/receção, e editar limpou o aviso anterior. Simulado também `window.open` bloqueado: o link alternativo permaneceu acessível. **Nenhum pedido foi enviado ao WhatsApp ou ao stand.** O teste não comprova entrega no serviço externo.
+- **Simulador, em cada largura:** referência independente inicial de 13 500 € financiados, taxa hipotética 8,5% e 84 meses → 213,79 €, apresentados como 214 € pelo arredondamento existente. Entrada total → capital/prestação zero. Reduzir a viatura de 15 000 para 3 000 € limita automaticamente a entrada a 3 000 €. Teclado Home/End/setas confirmou preço 3 000–60 000 €, entrada 0–min(preço, 25 000 €), taxa 4–15% e os quatro prazos 24/48/84/120, com um único aria-pressed ativo. Setas além dos extremos não escapam aos limites. Taxa maior aumenta a prestação. Sem capital negativo, NaN ou Infinity.
+- **Entradas inválidas do simulador:** a interface só permite sliders e prazos predefinidos; não aceita texto livre/vazio nem valores fora dos intervalos. Parâmetros inválidos diretamente na função matemática continuam cobertos pelos unitários. O total permanece “capital + juros (sem encargos)”, com exclusão expressa de MTIC/TAEG; o URL de contacto reflete o estado atual.
+
+Os [resultados estruturados](qa-pr1/browser-results.json) registam 72 verificações de layout/comportamento, incluindo as oito medições após interação. As capturas de encomenda e simulador foram inspecionadas nas quatro larguras, além de homepage, catálogo e ficha em [painéis comparativos](qa-pr1/README.md). Não foram observadas regressões de composição, imagens ou identidade dark. Há quebras de linha e truncagem de placeholders normais nos campos estreitos; etiquetas e valores permanecem utilizáveis. As capturas de região móvel incluem o header/barra fixos sobrepostos no ponto de scroll, sem implicar conteúdo permanentemente inacessível: os controlos foram alcançados e operados nos testes.
+
+Limites: sem comparação automática com baseline de píxeis, Safari/WebKit, dispositivo físico ou auditoria WCAG integral. As 14 rotas tiveram verificações automáticas de layout/recursos; a inspeção visual detalhada incidiu nas vistas enumeradas, não em cada píxel de todas as páginas.
+
+### Verificações repetidas
+
+| Comando | Resultado |
+| --- | --- |
+| `npm run lint` | Passou, zero warnings/erros |
+| `npx next typegen` e `npx tsc --noEmit` | Passaram |
+| `npm test` | 7/7 passaram |
+| `npm run build` | Passou, 29 páginas |
+| `npm run test:smoke` | 2/2 passaram, 24 rotas HTML e recursos/SEO |
+| `node --test tests/browser-review.test.cjs` (Playwright externo) | 12/12 passaram, cerca de 71 s |
+| `npm audit` e `npm audit --omit=dev` | Ambos exit 0, zero vulnerabilidades |
+
+### Cloudflare: diagnóstico apenas por leitura
+
+1. O check é publicado pela GitHub App **cloudflare-workers-and-pages**, não pelo workflow da PR. Aponta para o Worker `ponto-car` e falha ao criar a preview: “This Worker does not exist on your account”.
+2. O mesmo erro já existia em `9ad8c9c`, antes da migração de dependências. O commit base `main` (`1fa6335`) já tinha o check Workers em falha. Não é um erro introduzido pelo código revisto.
+3. Não há `wrangler`/configuração/adaptador/scripts de Cloudflare no repositório atual. A integração Vercel existente passou. As APIs de leitura do GitHub indicam **main sem branch protection**, **zero rulesets/regras aplicáveis** e **zero webhooks tradicionais**. A execução Workers é da GitHub App; não é um check obrigatório pelas regras atuais.
+4. **Conclusão:** ligação externa órfã/inoperante para um recurso inexistente, tecnicamente obsoleta para o fluxo atual deste repositório. Não há correção de frontend a aplicar. Sem consultar a conta Cloudflare não é possível determinar quem removeu o Worker ou se o proprietário pretende recuperá-lo. Cabe ao proprietário confirmar a intenção e, noutra ação autorizada, remover/reassociar essa integração.
+
+Não foram alteradas configurações remotas, instalações de apps, regras, webhooks, credenciais, domínios ou produção. O check vermelho permanece visível; não foi ocultado nem ignorado no relatório.
+
+### Conclusão final
+
+**Pronta para merge técnico da fase 1 do protótipo.** As pendências de navegador foram concluídas, os testes/auditorias passaram e não foi encontrada uma regressão que bloqueie esta PR. A falha Cloudflare é externa, pré-existente e não obrigatória nas regras atuais; fica como pendência administrativa do proprietário, não como defeito desta alteração.
+
+Esta conclusão não aprova o lançamento comercial: continuam válidas as pendências de stock real, textos/condições, proprietário/jurídico e ciclo de suporte Next 15/ESLint 9 já descritas. Não foi efetuado merge nem deploy manual.
