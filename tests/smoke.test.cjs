@@ -1,12 +1,10 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
+const { demoCars } = require('../src/lib/catalog/demo.ts');
 
 const origin = process.env.TEST_ORIGIN || 'http://localhost:3000';
 const routes = ['/', '/stock', '/contactos', '/servicos', '/servicos/financiamento', '/servicos/compramos-o-seu-carro', '/servicos/viatura-sob-encomenda', '/sobre-nos', '/termos-de-uso', '/politica-de-privacidade', '/politica-de-cookies', '/selecionadas', '/stock/bmw-116-d-m-sport-2019'];
-const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '../.next/prerender-manifest.json'), 'utf8'));
-routes.push(...Object.keys(manifest.routes).filter(route => route.startsWith('/stock/') && !routes.includes(route)));
+routes.push(...demoCars.map(car => '/stock/' + car.slug).filter(route => !routes.includes(route)));
 
 test('built pages: status, noindex, canonical, semantic landmarks, internal links and images', async () => {
   const assets = new Set();

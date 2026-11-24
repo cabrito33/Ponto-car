@@ -23,18 +23,14 @@ interface Props {
   params: Promise<{ slug: string }>;
 }
 
-export async function generateStaticParams() {
-  if (!demoMode) return [];
-  const result = await loadCatalog('all');
-  return (result.ok ? result.cars : []).map((car) => ({
-    slug: car.slug,
-  }));
-}
+// Slugs may be published or archived between builds.
+export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({ params }: Props) {
   const { slug } = await params;
   const result = await loadCatalog('slug', slug);
-  const car = result.ok && result.cars[0];
+  if (!result.ok) return { title: 'Catálogo temporariamente indisponível' };
+  const car = result.cars[0];
   if (!car) {
     return {
       title: 'Viatura não encontrada',
@@ -143,13 +139,13 @@ export default async function CarDetailPage({ params }: Props) {
                     <span>{car.caixa}</span>
                   </strong>
                 </div>
-                {car.potencia && (
+                {car.potencia != null && (
                   <div className="p-3.5 bg-bg-3 rounded-2xl border border-line">
                     <span className="text-[11px] text-text-muted uppercase tracking-wider block mb-1">Potência</span>
                     <strong className="text-text text-sm">{car.potencia} cv</strong>
                   </div>
                 )}
-                {car.cilindrada && (
+                {car.cilindrada != null && (
                   <div className="p-3.5 bg-bg-3 rounded-2xl border border-line">
                     <span className="text-[11px] text-text-muted uppercase tracking-wider block mb-1">Cilindrada</span>
                     <strong className="text-text text-sm">{car.cilindrada} cc</strong>
@@ -259,7 +255,7 @@ export default async function CarDetailPage({ params }: Props) {
                   <strong className="text-text">Garantia:</strong> {siteConfig.warranty}
                 </p>
                 <p>
-                  <strong className="text-text">Retoma:</strong> Avaliamos o seu carro atual na hora
+                  <strong className="text-text">Retoma:</strong> Contacte o stand para pedir uma avaliação
                 </p>
               </div>
             </div>

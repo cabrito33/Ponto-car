@@ -97,7 +97,9 @@ test('fresh local stack: migrations, Data API, Storage, SSR catalogue and staff 
     assert.deepEqual(ok(await visitor.from('features').select('id')),[]);
     ok(await admin.from('vehicle_features').insert({vehicle_id:row.id, feature_id:feature.id}));
     assert.deepEqual(ok(await visitor.from('features').select('id')),[feature]);
-    assert.match(await (await fetch(site + '/stock/' + row.slug)).text(), /QA Fixture/);
+    const detail = await fetch(site + '/stock/' + row.slug);
+    assert.equal(detail.status, 200, 'published detail');
+    assert.ok((await detail.text()).includes('QA Fixture'), 'published vehicle rendered');
   });
   await t.test('private draft bytes and explicit image publication',async () => {
     const id = randomUUID(), path = row.id + '/' + id + '.png';
@@ -138,7 +140,7 @@ test('fresh local stack: migrations, Data API, Storage, SSR catalogue and staff 
     try {
       for (const path of ['/', '/stock', '/stock/' + archived.slug, '/selecionadas']) {
         const html = await (await fetch(site + path)).text();
-        assert.match(html, /Catálogo temporariamente indisponível/);
+        assert.ok(html.includes('Catálogo temporariamente indisponível'), 'controlled error on ' + path);
         assert.doesNotMatch(html, /opel-astra-1-6-cdti/);
       }
     } finally { execFileSync('docker',['start',rest],{stdio:'ignore'}); }

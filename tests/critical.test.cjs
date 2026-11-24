@@ -10,34 +10,34 @@ require.extensions['.ts'] = (module, filename) => {
   });
   module._compile(result.outputText, filename);
 };
-const { demoCars: MOCK_CARS } = require('../src/lib/catalog/demo.ts');
+const { demoCars } = require('../src/lib/catalog/demo.ts');
 const { getCars, getSimilarCars, matchesModel, calculateMonthlyPayment } = require('../src/lib/data.ts');
 const { toggleSelection } = require('../src/lib/selection.ts');
 const { whatsappMessageUrl, validateContactForm } = require('../src/lib/contact.ts');
 const { resolveSiteUrl, canIndexSite } = require('../src/lib/seo.ts');
 
 test('available counts exclude reserved and sold cars, including pagination', async () => {
-  const fixture = { ...MOCK_CARS[0], id: 'test-sold', estado: 'Vendido' };
-  MOCK_CARS.push(fixture);
+  const fixture = { ...demoCars[0], id: 'test-sold', estado: 'Vendido' };
+  demoCars.push(fixture);
   try {
-    const all = await getCars(MOCK_CARS);
+    const all = await getCars(demoCars);
     assert.equal(all.total, 11);
     assert.ok(all.cars.every(car => car.estado === 'Disponível'));
-    const page = await getCars(MOCK_CARS, { page: 2, limit: 10 });
+    const page = await getCars(demoCars, { page: 2, limit: 10 });
     assert.equal(page.total, 11);
     assert.equal(page.cars.length, 1);
-    assert.equal((await getCars(MOCK_CARS, { estado: 'Reservado' })).total, 1);
-    assert.equal((await getCars(MOCK_CARS, { estado: 'Vendido' })).total, 1);
-    assert.ok((await getSimilarCars(MOCK_CARS, MOCK_CARS[0], 50)).every(car => car.estado === 'Disponível'));
-  } finally { MOCK_CARS.pop(); }
+    assert.equal((await getCars(demoCars, { estado: 'Reservado' })).total, 1);
+    assert.equal((await getCars(demoCars, { estado: 'Vendido' })).total, 1);
+    assert.ok((await getSimilarCars(demoCars, demoCars[0], 50)).every(car => car.estado === 'Disponível'));
+  } finally { demoCars.pop(); }
 });
 
 test('model search includes versions, spaces, accents and case', async () => {
-  assert.ok(matchesModel(MOCK_CARS[2], 'C200'));
-  assert.ok(matchesModel(MOCK_CARS[2], ' c 200 '));
-  assert.ok(matchesModel(MOCK_CARS[0], 'DÝNAMIC'));
-  assert.equal((await getCars(MOCK_CARS, { modelo: 'C200' })).total, 1);
-  assert.equal((await getCars(MOCK_CARS, { modelo: 'not-a-model' })).total, 0);
+  assert.ok(matchesModel(demoCars[2], 'C200'));
+  assert.ok(matchesModel(demoCars[2], ' c 200 '));
+  assert.ok(matchesModel(demoCars[0], 'DÝNAMIC'));
+  assert.equal((await getCars(demoCars, { modelo: 'C200' })).total, 1);
+  assert.equal((await getCars(demoCars, { modelo: 'not-a-model' })).total, 0);
 });
 
 test('favorites toggle without duplicates or mutation; comparison caps at three and allows removal', () => {

@@ -35,7 +35,7 @@ export const loadCatalog = cache(async (scope: Scope, slug?: string): Promise<Ca
       if (scope === 'available') query = query.eq('estado', 'Disponível');
       if (scope === 'slug') query = query.eq('slug', slug ?? '');
       const { data, error } = await query.order('created_at', { ascending: false }).order('id')
-        .range(start, start + size - 1);
+        .range(start, start + size - 1).retry(false);
       if (error || !data) return { ok: false };
       cars.push(...data.map(fromRow));
       if (data.length < size) return { ok: true, cars };
@@ -49,6 +49,6 @@ export async function similarCars(car: Car): Promise<Car[]> {
   const result = await publishedQuery(publicClient())
     .eq('estado', 'Disponível').neq('id', car.id)
     .or('marca.eq.' + quote(car.marca) + ',segmento.eq.' + quote(car.segmento))
-    .order('created_at', { ascending: false }).order('id').limit(3);
+    .order('created_at', { ascending: false }).order('id').limit(3).retry(false);
   return result.data?.map(fromRow) ?? [];
 }
