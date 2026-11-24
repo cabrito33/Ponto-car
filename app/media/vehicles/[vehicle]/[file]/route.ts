@@ -9,7 +9,12 @@ export async function GET(_: Request, { params }: { params: Promise<{ vehicle: s
   const headers = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' };
   if (process.env.CATALOG_MODE !== 'supabase' || !validPath.test(path)) return new Response(null, { status: 404, headers });
   try {
-    const { data, error } = await publicClient().storage.from('vehicle-published').download(path);
+    const client = publicClient();
+    // Consult current RLS before fetching bytes that an upstream CDN might have cached.
+    const image = await client.from('vehicle_images').select('id').eq('bucket', 'vehicle-published').eq('object_path', path).maybeSingle();
+    if (image.error) return new Response(null, { status: 503, headers });
+    if (!image.data) return new Response(null, { status: 404, headers });
+    const { data, error } = await client.storage.from('vehicle-published').download(path);
     if (error || !data) return new Response(null, { status: 404, headers });
     return new Response(data, { headers: { ...headers, 'Content-Type': data.type } });
   } catch { return new Response(null, { status: 503, headers }); }

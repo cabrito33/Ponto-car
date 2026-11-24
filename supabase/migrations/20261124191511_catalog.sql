@@ -112,7 +112,7 @@ insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
 select b,b,false,8388608,array['image/jpeg','image/png','image/webp']
 from unnest(array['vehicle-drafts','vehicle-published']) b;
 create policy catalog_object_read on storage.objects for select to anon,authenticated using (
-  bucket_id = 'vehicle-published' and exists (
+  bucket_id = 'vehicle-published' and storage.allow_only_operation('object.get_authenticated') and exists (
     select 1 from public.vehicle_images i join public.vehicles v on v.id = i.vehicle_id
     where i.bucket = bucket_id and i.object_path = storage.objects.name and v.publication = 'published'
   )

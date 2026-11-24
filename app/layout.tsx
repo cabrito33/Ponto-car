@@ -3,25 +3,25 @@ import type { Metadata } from 'next';
 import { siteUrl, canIndexSite, isDemoCatalog, pageMetadata } from '@/lib/seo';
 import { CarSelectionProvider } from '@/components/cars/CarSelection';
 import { DemoNotice } from '@/components/common/DemoNotice';
-import { Outfit, Inter } from 'next/font/google';
+import localFont from 'next/font/local';
 import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
 import { DevPlaceholderNotice } from '@/components/common/DevPlaceholderNotice';
 import { MobileActionBar } from '@/components/common/MobileActionBar';
 import { siteConfig } from '@/config/site-config';
 
-const outfit = Outfit({
-  subsets: ['latin'],
+const outfit = localFont({
+  src: './fonts/outfit-latin.woff2',
   display: 'swap',
   variable: '--font-outfit',
-  weight: ['500', '600', '700', '800', '900'],
+  weight: '500 900',
 });
 
-const inter = Inter({
-  subsets: ['latin'],
+const inter = localFont({
+  src: './fonts/inter-latin.woff2',
   display: 'swap',
   variable: '--font-inter',
-  weight: ['400', '500', '600', '700'],
+  weight: '400 700',
 });
 
 export const metadata: Metadata = {

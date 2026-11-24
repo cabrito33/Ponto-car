@@ -35,7 +35,7 @@ export const loadCatalog = cache(async (scope: Scope, slug?: string): Promise<Ca
       if (scope === 'available') query = query.eq('estado', 'Disponível');
       if (scope === 'slug') query = query.eq('slug', slug ?? '');
       const { data, error } = await query.order('created_at', { ascending: false }).order('id')
-        .range(start, start + size - 1).overrideTypes<CatalogRow[], { merge: false }>();
+        .range(start, start + size - 1);
       if (error || !data) return { ok: false };
       cars.push(...data.map(fromRow));
       if (data.length < size) return { ok: true, cars };

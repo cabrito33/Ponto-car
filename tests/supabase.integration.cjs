@@ -109,6 +109,7 @@ test('fresh local stack: migrations, Data API, Storage, SSR catalogue and staff 
     assert.deepEqual(ok(await visitor.from('vehicle_images').select('id')),[]);
     ok(await admin.from('vehicle_images').update({bucket:'vehicle-published'}).eq('id',id));
     assert.deepEqual(ok(await visitor.from('vehicle_images').select('id')),[{id}]);
+    for (const client of [visitor,staff]) assert.ok((await client.storage.from('vehicle-published').createSignedUrl(path,60)).error);
     assert.equal((await fetch(site + '/media/vehicles/' + path)).status,200);
     ok(await admin.from('vehicles').update({publication:'archived'}).eq('id',row.id));
     assert.deepEqual(ok(await visitor.from('features').select('id')),[]);

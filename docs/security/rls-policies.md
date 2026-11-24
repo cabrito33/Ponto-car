@@ -18,7 +18,7 @@ Os dois buckets são privados. O limite é 8 MiB por objeto, com JPEG, PNG ou We
 
 1. Criar a viatura em rascunho, gerar o UUID da foto, carregar para `vehicle-drafts` e inserir os metadados.
 2. Depois da aprovação da fotografia, copiar os bytes para `vehicle-published` com o mesmo caminho. Confirmar a cópia pela Storage API. Atualizar o bucket nos metadados e publicar a viatura. Uma cópia sem associação continua privada.
-3. Para retirar uma imagem, retirar primeiro a associação pública ou arquivar a viatura e depois remover os bytes pela Storage API. A página serve imagens por uma rota sem cache partilhada. Uma imagem já descarregada pode permanecer com o destinatário.
+3. Para retirar uma imagem, retirar primeiro a associação pública ou arquivar a viatura e depois remover os bytes pela Storage API. A página serve imagens por uma rota sem cache partilhada. A política pública permite apenas download e impede que o visitante emita URLs assinados que sobrevivam ao arquivo. Configurar os uploads com cache-control de zero segundos. Uma imagem já descarregada pode permanecer com o destinatário.
 4. Para eliminar uma viatura, inventariar primeiro os objetos, arquivar, apagar por Storage e só depois eliminar a linha. Em caso de falha, repetir a remoção dos caminhos pendentes. Uma rotina de reconciliação futura deve comparar bucket/caminho com os metadados, aguardar um período de segurança para uploads em curso e rever a lista antes de eliminar órfãos. Nesta fase não existe limpeza automática.
 
 Os testes em `tests/supabase.integration.cjs` utilizam Auth, PostgREST, Storage e a aplicação Next por HTTP. O runner cria contas efémeras e uma viatura técnica identificada por UUID. O teste exige uma pilha local descartável.

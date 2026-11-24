@@ -7,7 +7,7 @@ Protótipo do website **Ponto Car** (Amadora, Portugal), com identidade premium 
 - **Neutros:** Preto (`#060607`), grafite (`#131316`), texto (`#F4F2EF`) e cinzento (`#A7ABB2`).
 - **Verde:** Usado exclusivamente no canal WhatsApp oficial (`#25D366`).
 - **Assinatura Visual:** O motivo do "Ponto" vermelho (título do hero `Que carro procura●`, marcadores de secção, indicador de status ativo, orbe de luz no hero, botões com ponto de avanço).
-- **Tipografia:** `Outfit` (Headings com peso 700-900) e `Inter` (Corpo de texto) via `next/font/google`.
+- **Tipografia:** `Outfit` (Headings com peso 700-900) e `Inter` (Corpo de texto) via `next/font/local`. Os ficheiros WOFF2 latinos e as licenças OFL estão em `app/fonts`.
 
 ## Origem das Fotografias & Placeholders
 - **Fotos Reais do Stand:** Extraídas diretamente das fotografias fornecidas pelo stand com matrícula "PONTO CAR" em `/public/placeholders/`:
