@@ -1,0 +1,43 @@
+# Configurar um ambiente Ponto Car
+
+## Demonstração
+
+Com Node 24, executar `npm ci` e `npm run dev`. Omitir `CATALOG_MODE` ou escolher `demo`. O catálogo de demonstração e os formulários WhatsApp funcionam sem conta Supabase.
+
+## Pilha local isolada
+
+Usar Docker com containers Linux e as portas locais da CLI livres. O identificador deste projeto é `ponto-car-fase2`. A configuração está em `supabase/config.jsonc`. A CLI 3.4.0 aplica as migrations ao iniciar uma base vazia.
+
+```sh
+npx --yes supabase@3.4.0 start
+npx --yes supabase@3.4.0 gen types typescript --schema public | sed 's/[[:blank:]]*$//' > src/lib/supabase/database.types.ts
+```
+
+Num terminal privado, consultar `supabase status` através da mesma CLI. Copiar apenas o URL local e a publishable key para `.env.local`, a partir de `.env.example`. Escolher `CATALOG_MODE=supabase` e reiniciar a aplicação. O catálogo deve começar vazio. A chave pública começa por `sb_publishable_`. HTTPS é obrigatório fora do loopback. Não partilhar a saída de status.
+
+O job `database` reproduz os testes em Ubuntu. Para repetir numa pilha **descartável, inicialmente vazia**, executar o seguinte a partir da raiz em Linux. O teste cria utilizadores e linhas técnicas. A porta 3111 deve estar livre.
+
+```sh
+PONTOCAR_EPHEMERAL_TEST=1 node --test tests/supabase.integration.cjs
+```
+
+O runner elimina o ambiente quando termina. Para reinicializar manualmente uma base local de testes, verificar primeiro o identificador do projeto e o destino mostrado pela CLI. `npx --yes supabase@3.4.0 db reset` apaga os dados locais e reaplica as migrations. Guardar dados que precisem de sobreviver antes de escolher este passo.
+
+## Projeto alojado e primeiro administrador
+
+1. Com autorização do proprietário, criar um projeto vazio dedicado a Ponto Car e escolher região, plano e responsáveis. Confirmar a referência do projeto com o proprietário antes de qualquer ligação ou operação. Usar ambientes separados para testes e produção.
+2. Na Data API expor `public`, manter `private` fora da lista e desativar grants automáticos a novas tabelas. Em Auth desativar inscrições públicas e anónimas, configurar URLs de redirecionamento restritas ao ambiente e ativar email/password para as contas autorizadas.
+3. Num checkout dedicado, executar `npx --yes supabase@3.4.0 link --project-ref <referência-confirmada>`. Inspecionar o destino e a pré-visualização de `db push --remote --dry-run` antes de aplicar a migration aprovada. Nunca fazer reset de uma base remota.
+4. Criar a conta verificada do funcionário através da administração Auth do projeto, com credencial única distribuída por canal privado. Confirmar a identidade e copiar o UUID da conta. Como operador no SQL Editor, executar a instrução abaixo com o UUID e nome confirmados. A aplicação não possui credenciais para executar este passo.
+
+```sql
+insert into public.staff_profiles (id, name, role, active)
+values ('<UUID confirmado em Auth>'::uuid, '<nome confirmado>', 'admin', true);
+```
+
+5. Testar login e logout em `/admin/login`. Para retirar acesso, definir `active=false` no perfil pelo SQL Editor. A autorização é reavaliada mesmo que a sessão de Auth ainda exista.
+6. Na Vercel, escolher **Preview** e o projeto de testes dedicado. Definir `CATALOG_MODE=supabase`, `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Fazer uma nova build normal da preview após mudar as variáveis, que incluem valores públicos incorporados na build. Manter a produção em demo até decisão do proprietário. A indexação está bloqueada no código em ambos os modos.
+
+Rever definições de email, recuperação de conta, políticas de retenção, backups e acesso dos operadores antes de introduzir dados comerciais. A inclusão de serviços com custo depende de autorização do proprietário.
+
+Documentação oficial consultada para esta implementação. [SSR e cookies no Next.js](https://supabase.com/docs/guides/auth/server-side/nextjs), [Data API](https://supabase.com/docs/guides/api/securing-your-api), [Storage e controlo de acesso](https://supabase.com/docs/guides/storage/security/access-control), [changelog Supabase](https://supabase.com/changelog).

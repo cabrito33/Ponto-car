@@ -54,8 +54,10 @@ test('fresh local stack: migrations, Data API, Storage, SSR catalogue and staff 
     km:0, preco:0, cor:'QA', segmento:'QA', portas:2, lugares:2, combustivel:'Gasolina', caixa:'Manual' };
   const archived = { ...row, id:randomUUID(), slug:'qa-' + randomUUID(), publication:'archived' };
 
-  const app = spawn(process.execPath, ['node_modules/next/dist/bin/next','dev','--hostname','127.0.0.1','-p','3111'], {
-    env:{...process.env, CATALOG_MODE:'supabase', NEXT_PUBLIC_SUPABASE_URL:api, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:key},
+  const appEnv = {...process.env, CATALOG_MODE:'supabase', NEXT_PUBLIC_SUPABASE_URL:api, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:key};
+  execFileSync(process.execPath, ['node_modules/next/dist/bin/next','build'], {env:appEnv,stdio:'inherit'});
+  const app = spawn(process.execPath, ['node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','-p','3111'], {
+    env:appEnv,
     stdio:'ignore', detached:true,
   });
   t.after(() => { try { process.kill(-app.pid); } catch {} });
@@ -80,7 +82,7 @@ test('fresh local stack: migrations, Data API, Storage, SSR catalogue and staff 
       assert.ok((await client.from('staff_profiles').update({role:'admin'}).eq('id',users.staff.id)).error);
     }
     for (const client of [visitor, staff]) assert.ok((await client.from('vehicles').insert(row)).error);
-    ok(await admin.from('vehicles').insert([row,archived]));
+    ok(await admin.from('vehicles').insert([row,archived],{defaultToNull:false}));
     assert.ok((await admin.from('vehicles').update({km:-1}).eq('id',row.id)).error);
     for (const client of [visitor, staff]) assert.equal(ok(await client.from('vehicles').select('id')).length,0);
     ok(await admin.from('vehicles').update({publication:'published'}).eq('id',row.id));
@@ -128,5 +130,16 @@ test('fresh local stack: migrations, Data API, Storage, SSR catalogue and staff 
     assert.equal((await fetch(site + '/admin',{redirect:'manual', headers:{cookie}})).status,307);
     assert.equal(ok(await admin.rpc('is_catalog_admin')),false);
     assert.ok((await admin.from('vehicles').insert(row)).error);
+  });
+  await t.test('unavailable Data API shows a controlled error without demo inventory', async () => {
+    const rest = 'supabase_rest_ponto-car-fase2';
+    execFileSync('docker',['stop',rest],{stdio:'ignore'});
+    try {
+      for (const path of ['/', '/stock', '/stock/' + archived.slug, '/selecionadas']) {
+        const html = await (await fetch(site + path)).text();
+        assert.match(html, /Catálogo temporariamente indisponível/);
+        assert.doesNotMatch(html, /opel-astra-1-6-cdti/);
+      }
+    } finally { execFileSync('docker',['start',rest],{stdio:'ignore'}); }
   });
 });

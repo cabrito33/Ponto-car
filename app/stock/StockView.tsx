@@ -22,7 +22,7 @@ import {
   Fuel,
   Cog,
 } from 'lucide-react';
-import { matchesModel } from '@/lib/data';
+import { getCars } from '@/lib/data';
 import { CarCard } from '@/components/cars/CarCard';
 import { PageCover } from '@/components/layout/PageCover';
 
@@ -64,7 +64,8 @@ function StockContent({ cars, demo }: Props) {
   const setKmMax = (value: number | '') => setParam('kmMax', value);
   const ivaDedutivelOnly = searchParams.get('iva') === 'true';
   const setIvaDedutivelOnly = (value: boolean) => setParam('iva', value);
-  const [orderBy, setOrderBy] = useState('recentes');
+  const orderBy = searchParams.get('ordem') || 'recentes';
+  const setOrderBy = (value: string) => setParam('ordem', value);
   const [detailedOpen, setDetailedOpen] = useState(false);
 
   // Dynamic filter options based on stock
@@ -72,43 +73,22 @@ function StockContent({ cars, demo }: Props) {
   const segmentos = useMemo(() => Array.from(new Set(cars.map((c) => c.segmento))).sort(), [cars]);
   const combustiveis = ['Diesel', 'Gasolina', 'Híbrido', 'Elétrico', 'GPL'];
 
-  // Filtered & Sorted Cars
-  const filteredCars = useMemo(() => {
-    return cars.filter((car) => {
-      if (marca && car.marca.toLowerCase() !== marca.toLowerCase()) return false;
-      if (modelo && !matchesModel(car, modelo)) return false;
-      if (combustivel && car.combustivel.toLowerCase() !== combustivel.toLowerCase()) return false;
-      if (caixa && car.caixa.toLowerCase() !== caixa.toLowerCase()) return false;
-      if (segmento && car.segmento.toLowerCase() !== segmento.toLowerCase()) return false;
-      if (precoMax !== '' && car.preco > precoMax) return false;
-      if (anoMin !== '' && car.ano < anoMin) return false;
-      if (anoMax !== '' && car.ano > anoMax) return false;
-      if (kmMax !== '' && car.km > kmMax) return false;
-      if (ivaDedutivelOnly && !car.ivaDedutivel) return false;
-      return true;
-    }).sort((a, b) => {
-      switch (orderBy) {
-        case 'preco-asc':
-          return a.preco - b.preco;
-        case 'preco-desc':
-          return b.preco - a.preco;
-        case 'ano-desc':
-          return b.ano - a.ano;
-        case 'km-asc':
-          return a.km - b.km;
-        default:
-          return new Date(b.dataEntrada).getTime() - new Date(a.dataEntrada).getTime();
-      }
-    });
-  }, [cars, marca, modelo, combustivel, caixa, segmento, precoMax, anoMin, anoMax, kmMax, ivaDedutivelOnly, orderBy]);
-
-  const pages = Math.max(1, Math.ceil(filteredCars.length / 12));
-  const page = Math.min(pages, Math.max(1, Math.floor(readNumber('pagina') || 1)));
+  const pageSize = 12;
+  const requestedPage = Math.max(1, Math.floor(readNumber('pagina') || 1));
+  const result = useMemo(() => getCars(cars, {
+    marca, modelo, combustivel, caixa, segmento, precoMax: precoMax === '' ? undefined : precoMax,
+    anoMin: anoMin === '' ? undefined : anoMin, anoMax: anoMax === '' ? undefined : anoMax,
+    kmMax: kmMax === '' ? undefined : kmMax, ivaDedutivel: ivaDedutivelOnly,
+    orderBy: orderBy === 'ano-desc' ? 'ano' : orderBy === 'km-asc' ? 'km' :
+      orderBy === 'preco-asc' || orderBy === 'preco-desc' ? orderBy : 'recentes',
+    page: requestedPage, limit: pageSize,
+  }), [cars, marca, modelo, combustivel, caixa, segmento, precoMax, anoMin, anoMax, kmMax, ivaDedutivelOnly, orderBy, requestedPage]);
+  const { cars: filteredCars, total, page } = result;
+  const pages = Math.ceil(total / pageSize);
 
   // Reset all filters
   const clearFilters = () => {
     window.history.replaceState(null, '', pathname);
-    setOrderBy('recentes');
   };
 
   const hasActiveFilters =
@@ -245,7 +225,7 @@ function StockContent({ cars, demo }: Props) {
                 onClick={scrollToGrid}
                 className="w-full h-[50px] sm:h-[52px] px-4 bg-brand hover:bg-brand-hot text-white font-display font-bold text-xs uppercase tracking-wider rounded-xl transition-all shadow-brand-sm flex items-center justify-center gap-2 group hover:scale-[1.01]"
               >
-                <span>Ver {filteredCars.length} {filteredCars.length === 1 ? 'resultado' : 'resultados'}</span>
+                <span>Ver {total} {total === 1 ? 'resultado' : 'resultados'}</span>
                 <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1" />
               </button>
             </div>
@@ -535,7 +515,7 @@ function StockContent({ cars, demo }: Props) {
             {/* Toolbar */}
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6 bg-bg-2 p-4 rounded-2xl border border-line shadow-card">
               <span role="status" className="text-xs font-semibold text-text-muted">
-                A mostrar <strong className="text-text font-bold tabular-nums">{filteredCars.length}</strong> {filteredCars.length === 1 ? 'viatura' : 'viaturas'}
+                A mostrar <strong className="text-text font-bold tabular-nums">{total}</strong> {total === 1 ? 'viatura' : 'viaturas'}
               </span>
 
               <div className="flex items-center gap-2 w-full sm:w-auto">
@@ -555,9 +535,9 @@ function StockContent({ cars, demo }: Props) {
             </div>
 
             {/* Grid */}
-            {filteredCars.length > 0 ? (
+            {total > 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {filteredCars.slice((page - 1) * 12, page * 12).map((car) => (
+                {filteredCars.map((car) => (
                   <CarCard demo={demo} key={car.id} car={car} />
                 ))}
               </div>

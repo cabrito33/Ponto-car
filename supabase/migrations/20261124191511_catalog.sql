@@ -13,9 +13,13 @@ create table public.staff_profiles (
 alter table public.staff_profiles enable row level security;
 revoke all on public.staff_profiles from public, anon, authenticated;
 -- The RPC only evaluates the caller. No client needs to see or write profiles.
-create function public.is_catalog_admin() returns boolean
+create function private.is_catalog_admin() returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.staff_profiles where id = (select auth.uid()) and active and role = 'admin')
+$$;
+create function public.is_catalog_admin() returns boolean
+language sql stable security invoker set search_path = '' as $$
+  select private.is_catalog_admin()
 $$;
 revoke all on function public.is_catalog_admin() from public, anon, authenticated;
 grant execute on function public.is_catalog_admin() to authenticated;
@@ -79,6 +83,8 @@ begin
 end $$;
 create trigger vehicle_publication before insert or update on public.vehicles for each row execute function private.stamp_publication();
 revoke all on all functions in schema private from public, anon, authenticated;
+grant usage on schema private to authenticated;
+grant execute on function private.is_catalog_admin() to authenticated;
 
 do $$
 declare t text;

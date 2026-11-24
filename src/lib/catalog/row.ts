@@ -1,15 +1,12 @@
 import type { Car } from '../types';
 
-export interface CatalogRow {
-  id: string; slug: string; marca: string; modelo: string; versao: string;
-  ano: number; mes: number; km: number; preco: number; preco_anterior: number | null;
-  potencia: number | null; cilindrada: number | null; emissoes: number | null;
-  combustivel: Car['combustivel']; caixa: Car['caixa']; estado: Car['estado'];
-  cor: string; portas: number; lugares: number; segmento: string; descricao: string;
-  iva_dedutivel: boolean; livro_revisoes: boolean; garantia_meses: number | null;
-  destaque: boolean; created_at: string;
-  vehicle_images: { id: string; object_path: string; alt: string; position: number; is_primary: boolean }[];
-  vehicle_features: { features: { name: string } }[];
+import type { CatalogRow } from './server';
+
+// CHECK constraints are returned as plain text by PostgREST type generation.
+function catalogValue<T extends string>(value: string, allowed: readonly T[]): T {
+  const match = allowed.find(item => item === value);
+  if (!match) throw new Error('Valor de catálogo inválido.');
+  return match;
 }
 
 export function fromRow(row: CatalogRow): Car {
@@ -19,7 +16,10 @@ export function fromRow(row: CatalogRow): Car {
     id: row.id, slug: row.slug, marca: row.marca, modelo: row.modelo, versao: row.versao,
     ano: row.ano, mes: row.mes, km: row.km, preco: row.preco, precoAnterior: row.preco_anterior ?? undefined,
     potencia: row.potencia ?? undefined, cilindrada: row.cilindrada ?? undefined, emissoes: row.emissoes ?? undefined,
-    combustivel: row.combustivel, caixa: row.caixa, estado: row.estado, cor: row.cor, portas: row.portas,
+    combustivel: catalogValue(row.combustivel, ['Gasolina','Diesel','Híbrido','Elétrico','GPL'] as const),
+    caixa: catalogValue(row.caixa, ['Manual','Automática'] as const),
+    estado: catalogValue(row.estado, ['Disponível','Reservado','Vendido'] as const),
+    cor: row.cor, portas: row.portas,
     lugares: row.lugares, segmento: row.segmento, descricao: row.descricao, ivaDedutivel: row.iva_dedutivel,
     livroRevisoes: row.livro_revisoes, garantiaMeses: row.garantia_meses ?? undefined, destaque: row.destaque,
     dataEntrada: row.created_at, imagens: images.map(i => '/media/vehicles/' + i.object_path),

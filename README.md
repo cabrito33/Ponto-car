@@ -1,6 +1,6 @@
 # Ponto Car Website
 
-Protótipo do website **Ponto Car** (Amadora, Portugal), com identidade premium dark preservada. O catálogo é exclusivamente de demonstração; não representa stock real nem ofertas comerciais. Não existe backend de pedidos.
+Protótipo do website **Ponto Car** (Amadora, Portugal), com identidade premium dark preservada. O modo padrão apresenta o catálogo de demonstração. O modo Supabase consulta apenas viaturas publicadas no projeto configurado. Não existe backend de pedidos.
 
 ## Identidade Visual & Design System
 - **Cor Principal:** Vermelho Ponto Car (`#E01F29`, `--brand`).
@@ -18,6 +18,10 @@ Protótipo do website **Ponto Car** (Amadora, Portugal), com identidade premium 
 - **Fotos de Placeholders:** Fotografias profissionais de alta resolução de viaturas reais descarregadas livres de direitos de Unsplash (`public/placeholders/` e `public/images/services/`) com enquadramento proporcional 4:3 consistente. Serão substituídas progressivamente pelas fotografias das viaturas reais à medida que derem entrada no stand.
 - **Logótipo:** Imagem oficial `public/logo.png`.
 
+## Backend e catálogo
+
+Consulte [as decisões e os resultados da fase 2](docs/fase-2-backend.md), [o modelo relacional](docs/database-schema.md), [a configuração local e de Preview](docs/supabase-setup.md) e [as políticas de acesso](docs/security/rls-policies.md).
+
 ## Informação e validação
 
 Contactos centralizados em `src/config/site-config.ts`, publicados na [fonte oficial](https://www.pontocar.pt/contactos), consultada em 18-11-2026: +351 912 339 030, vendas@pontocar.pt, Rua Comandante Ramiro Correia Nº2C Loja, 2700-206 Amadora. Continuam sujeitos a confirmação pelo proprietário. Horários, histórico, condições comerciais e textos jurídicos carecem de validação.
@@ -28,7 +32,7 @@ Consulte [a auditoria da fase 1](docs/auditoria-fase-1.md) para decisões, teste
 
 Copie `.env.example` para `.env.local` se precisar de configurar `NEXT_PUBLIC_SITE_URL`. Use a origem validada do protótipo. Sem essa variável, a compilação usa `https://$VERCEL_URL`, depois `https://$VERCEL_PROJECT_PRODUCTION_URL`; sem contexto de alojamento usa localhost apenas para execução local. A configuração pública não deve conter segredos. Valores inválidos impedem a compilação.
 
-Todas as páginas têm `noindex,nofollow` enquanto `isDemoCatalog` em `src/lib/seo.ts` for `true`, mesmo com `SITE_INDEXING_ENABLED=true`. O sitemap fica vazio. O robots permite rastreio para que os motores consigam ler `noindex`; não se confunde bloqueio de rastreio com remoção do índice.
+Todas as páginas têm `noindex,nofollow` nos dois modos e o sitemap está vazio. Uma futura autorização de lançamento exige uma alteração explícita no código.
 
 A mudança futura para `https://pontocar.pt` exige validação do domínio pelo proprietário, stock real validado, revisão jurídica e atualização deliberada da configuração de indexação. Não basta mudar o URL. Esta PR não altera domínios nem efetua deploy.
 

@@ -22,7 +22,7 @@ export function getCars(source: Car[], filters?: {
   orderBy?: 'recentes' | 'preco-asc' | 'preco-desc' | 'ano' | 'km' | 'marca';
   page?: number;
   limit?: number;
-}): { cars: Car[]; total: number } {
+}): { cars: Car[]; total: number; page: number } {
   let cars = source.filter(car => car.estado === (filters?.estado || 'Disponível'));
 
   if (filters?.marca) {
@@ -47,13 +47,13 @@ export function getCars(source: Car[], filters?: {
     cars = cars.filter(c => c.km <= filters.kmMax!);
   }
   if (filters?.combustivel) {
-    cars = cars.filter(c => c.combustivel === filters.combustivel);
+    cars = cars.filter(c => c.combustivel.toLowerCase() === filters.combustivel!.toLowerCase());
   }
   if (filters?.caixa) {
-    cars = cars.filter(c => c.caixa === filters.caixa);
+    cars = cars.filter(c => c.caixa.toLowerCase() === filters.caixa!.toLowerCase());
   }
   if (filters?.segmento) {
-    cars = cars.filter(c => c.segmento === filters.segmento);
+    cars = cars.filter(c => c.segmento.toLowerCase() === filters.segmento!.toLowerCase());
   }
   if (filters?.lugares !== undefined) {
     cars = cars.filter(c => c.lugares === filters.lugares);
@@ -81,12 +81,12 @@ export function getCars(source: Car[], filters?: {
   });
 
   // Paginação
-  const page = filters?.page || 1;
-  const limit = filters?.limit || 12;
+  const limit = Math.max(1, Math.floor(filters?.limit || 12));
+  const page = Math.min(Math.max(1, Math.ceil(cars.length / limit)), Math.max(1, Math.floor(filters?.page || 1)));
   const start = (page - 1) * limit;
   const paginatedCars = cars.slice(start, start + limit);
 
-  return { cars: paginatedCars, total: cars.length };
+  return { cars: paginatedCars, total: cars.length, page };
 }
 
 export function getSimilarCars(source: Car[], car: Car, limit = 4): Car[] {

@@ -1,15 +1,22 @@
 import 'server-only';
+import type { QueryData } from '@supabase/supabase-js';
 import { cache } from 'react';
 import { connection } from 'next/server';
 import { getSimilarCars } from '../data';
 import type { Car } from '../types';
 import { publicClient } from '../supabase/public';
-import { fromRow, type CatalogRow } from './row';
+import { fromRow } from './row';
 
 export const demoMode = (process.env.CATALOG_MODE ?? 'demo') === 'demo';
 type Scope = 'available' | 'all' | 'slug';
 type CatalogResult = { ok: true; cars: Car[] } | { ok: false };
 const fields = 'id,slug,marca,modelo,versao,ano,mes,km,preco,preco_anterior,potencia,cilindrada,emissoes,combustivel,caixa,estado,cor,portas,lugares,segmento,descricao,iva_dedutivel,livro_revisoes,garantia_meses,destaque,created_at,vehicle_images(id,object_path,alt,position,is_primary),vehicle_features(features(name))';
+
+function publishedQuery(client: ReturnType<typeof publicClient>) {
+  return client.from('vehicles').select(fields).eq('publication', 'published');
+}
+
+export type CatalogRow = QueryData<ReturnType<typeof publishedQuery>>[number];
 
 export const loadCatalog = cache(async (scope: Scope, slug?: string): Promise<CatalogResult> => {
   if (demoMode) {
@@ -24,9 +31,9 @@ export const loadCatalog = cache(async (scope: Scope, slug?: string): Promise<Ca
     const cars: Car[] = [];
     const size = 100;
     for (let start = 0; ; start += size) {
-      let query = client.from('vehicles').select(fields).eq('publication', 'published');
+      let query = publishedQuery(client);
       if (scope === 'available') query = query.eq('estado', 'Disponível');
-      if (scope === 'slug') query = query.eq('slug', slug);
+      if (scope === 'slug') query = query.eq('slug', slug ?? '');
       const { data, error } = await query.order('created_at', { ascending: false }).order('id')
         .range(start, start + size - 1).overrideTypes<CatalogRow[], { merge: false }>();
       if (error || !data) return { ok: false };
@@ -39,10 +46,9 @@ export const loadCatalog = cache(async (scope: Scope, slug?: string): Promise<Ca
 export async function similarCars(car: Car): Promise<Car[]> {
   if (demoMode) return getSimilarCars((await import('./demo')).demoCars, car, 3);
   const quote = (value: string) => '"' + value.replaceAll('\\', '\\\\').replaceAll('"', '\\"') + '"';
-  const result = await publicClient().from('vehicles').select(fields)
-    .eq('publication', 'published').eq('estado', 'Disponível').neq('id', car.id)
+  const result = await publishedQuery(publicClient())
+    .eq('estado', 'Disponível').neq('id', car.id)
     .or('marca.eq.' + quote(car.marca) + ',segmento.eq.' + quote(car.segmento))
-    .order('created_at', { ascending: false }).order('id').limit(3)
-    .overrideTypes<CatalogRow[], { merge: false }>();
+    .order('created_at', { ascending: false }).order('id').limit(3);
   return result.data?.map(fromRow) ?? [];
 }
