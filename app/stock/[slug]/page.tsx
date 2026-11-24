@@ -13,7 +13,8 @@ import {
   MessageCircle,
 } from 'lucide-react';
 import { siteConfig } from '@/config/site-config';
-import { MOCK_CARS } from '@/lib/types';
+import { loadCatalog, similarCars as loadSimilar, demoMode } from '@/lib/catalog/server';
+import { CatalogUnavailable } from '@/components/cars/CatalogUnavailable';
 import { formatPrice, formatKm } from '@/lib/data';
 import { CarCard } from '@/components/cars/CarCard';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -23,40 +24,44 @@ interface Props {
 }
 
 export async function generateStaticParams() {
-  return MOCK_CARS.map((car) => ({
+  if (!demoMode) return [];
+  const result = await loadCatalog('all');
+  return (result.ok ? result.cars : []).map((car) => ({
     slug: car.slug,
   }));
 }
 
 export async function generateMetadata({ params }: Props) {
   const { slug } = await params;
-  const car = MOCK_CARS.find((c) => c.slug === slug);
+  const result = await loadCatalog('slug', slug);
+  const car = result.ok && result.cars[0];
   if (!car) {
     return {
       title: 'Viatura não encontrada',
     };
   }
+  if (!demoMode) return pageMetadata(car.marca + ' ' + car.modelo, '/stock/' + slug, car.descricao);
   return pageMetadata(`${car.marca} ${car.modelo} — demonstração`, `/stock/${car.slug}`, 'Ficha ilustrativa: viatura, preço, fotografia e características de demonstração. Não constitui uma oferta comercial.');
 }
 
 export default async function CarDetailPage({ params }: Props) {
   const { slug } = await params;
-  const car = MOCK_CARS.find((c) => c.slug === slug);
+  const result = await loadCatalog('slug', slug);
+  if (!result.ok) return <CatalogUnavailable />;
+  const car = result.cars[0];
 
   if (!car) {
     notFound();
   }
 
-  const similarCars = MOCK_CARS.filter(
-    (c) => c.estado === 'Disponível' && c.id !== car.id && (c.marca === car.marca || c.segmento === car.segmento)
-  ).slice(0, 3);
+  const similarCars = await loadSimilar(car);
 
   return (
     <div className="min-h-screen bg-bg-0 text-text flex flex-col">
       {/* 1. Page Header Compacto em --bg-1 */}
       <PageHeader
         title={`${car.marca} ${car.modelo}`}
-        badge="Viatura de demonstração"
+        badge={demoMode ? "Viatura de demonstração" : car.estado}
         breadcrumbs={[
           { label: 'Stock', href: '/stock' },
           { label: `${car.marca} ${car.modelo}` },
@@ -65,7 +70,7 @@ export default async function CarDetailPage({ params }: Props) {
         actions={
           <div className="text-right">
             <span className="text-xs text-text-muted block mb-0.5 text-[10px] uppercase tracking-wider">
-              Preço ilustrativo:
+              {demoMode ? 'Preço ilustrativo:' : 'Preço'}
             </span>
             <span className="font-display font-black text-3xl sm:text-4xl text-text tabular-nums tracking-tight whitespace-nowrap">
               {formatPrice(car.preco)}
@@ -85,8 +90,9 @@ export default async function CarDetailPage({ params }: Props) {
               <div className="corner-l-br"></div>
 
               <Image
-                src={car.imagens[0] || '/placeholders/opel-astra.jpg'}
-                alt={`${car.marca} ${car.modelo} - ${car.versao}`}
+                unoptimized={!demoMode}
+                src={car.imagens[0] || '/logo-dark.svg'}
+                alt={car.imagemAlt || `${car.marca} ${car.modelo} - ${car.versao}`}
                 fill
                 priority
                 sizes="(max-width: 1024px) 100vw, 66vw"
@@ -181,7 +187,7 @@ export default async function CarDetailPage({ params }: Props) {
                 <span className="flex items-center gap-1.5">
                   <ShieldCheck className="w-4 h-4 text-brand" />
                   <span>Garantia Stand:</span>
-                  <strong className="text-text">{car.garantiaMeses} meses (exemplo)</strong>
+                  <strong className="text-text">{car.garantiaMeses == null ? 'A confirmar' : car.garantiaMeses + (demoMode ? ' meses (exemplo)' : ' meses')}</strong>
                 </span>
               </div>
             </div>
@@ -218,7 +224,7 @@ export default async function CarDetailPage({ params }: Props) {
               <div className="space-y-3">
                 <a
                   href={`${siteConfig.whatsapp.url}?text=${encodeURIComponent(
-                    `Olá! Vi um exemplo de demonstração no site e gostaria de confirmar se existe uma viatura semelhante ao ${car.marca} ${car.modelo} (${car.versao || ''}, ${car.ano}) por ${formatPrice(car.preco)}.`
+                    demoMode ? `Olá! Vi um exemplo de demonstração no site e gostaria de confirmar se existe uma viatura semelhante ao ${car.marca} ${car.modelo} (${car.versao || ''}, ${car.ano}) por ${formatPrice(car.preco)}.` : `Olá! Gostaria de saber mais sobre ${car.marca} ${car.modelo} (${car.slug}).`
                   )}`}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -275,7 +281,7 @@ export default async function CarDetailPage({ params }: Props) {
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {similarCars.map((sCar) => (
-                <CarCard key={sCar.id} car={sCar} />
+                <CarCard demo={demoMode} key={sCar.id} car={sCar} />
               ))}
             </div>
           </div>

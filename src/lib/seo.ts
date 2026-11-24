@@ -14,8 +14,8 @@ export function resolveSiteUrl(env: UrlEnvironment): URL {
 
 export const siteUrl = resolveSiteUrl({ NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL, VERCEL_URL: process.env.VERCEL_URL, VERCEL_PROJECT_PRODUCTION_URL: process.env.VERCEL_PROJECT_PRODUCTION_URL });
 // Safety gate: the source is still fictional. A domain change must never enable indexing.
-export const isDemoCatalog = true;
-export const canIndexSite = !isDemoCatalog && process.env.SITE_INDEXING_ENABLED === 'true' && process.env.VERCEL_ENV !== 'preview';
+export const isDemoCatalog = (process.env.CATALOG_MODE ?? 'demo') === 'demo';
+export const canIndexSite = false;
 
 export function pageMetadata(title: string, path: string, description: string): Metadata {
   return {
