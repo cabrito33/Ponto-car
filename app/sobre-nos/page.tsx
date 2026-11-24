@@ -1,12 +1,10 @@
+import { pageMetadata } from '@/lib/seo';
 import Link from 'next/link';
 import { ShieldCheck, CreditCard, RotateCcw, Handshake, ArrowRight } from 'lucide-react';
 import { siteConfig } from '@/config/site-config';
 import { PageHeader } from '@/components/layout/PageHeader';
 
-export const metadata = {
-  title: 'Sobre Nós',
-  description: 'Conheça o stand Ponto Car em Amadora: viaturas revistas, garantia até 36 meses, financiamento flexível e retoma na hora.',
-};
+export const metadata = pageMetadata('Sobre Nós', '/sobre-nos', 'Sobre Nós do protótipo Ponto Car. Informação sujeita a confirmação.');
 
 export default function SobreNosPage() {
   return (
@@ -96,7 +94,7 @@ export default function SobreNosPage() {
             </p>
             <div className="p-4 rounded-2xl bg-bg-3 border border-line text-xs text-text-muted">
               <p className="italic">
-                Nomes e contactos diretos da equipa: [A confirmar com o stand]. Contacte o atendimento via WhatsApp para falar com o consultor responsável.
+                Contacte o atendimento via WhatsApp para falar com a equipa responsável.
               </p>
             </div>
           </div>

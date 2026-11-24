@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import {
@@ -22,8 +22,9 @@ import {
   MessageCircle,
 } from 'lucide-react';
 import { siteConfig } from '@/config/site-config';
-import { MOCK_CARS } from '@/lib/types';
+import { AVAILABLE_CARS, matchesModel } from '@/lib/data';
 import { formatPrice, formatKm } from '@/lib/data';
+import { LocationLink } from '@/components/common/LocationLink';
 import { CarCard } from '@/components/cars/CarCard';
 import { BrandSurface } from '@/components/ui/BrandSurface';
 import { Button } from '@/components/ui/Button';
@@ -35,18 +36,18 @@ export default function HomePage() {
   const [carouselIndex, setCarouselIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
 
-  // Featured cars for hero carousel (real Ponto Car cars)
+  // Featured cars for hero carousel (demonstration data)
   const featuredCars = useMemo(
-    () => MOCK_CARS.filter((c) => c.destaque),
+    () => AVAILABLE_CARS.filter((c) => c.destaque),
     []
   );
 
   // Single top editorial car
-  const editorialCar = featuredCars[0] || MOCK_CARS[0];
+  const editorialCar = featuredCars[0] || AVAILABLE_CARS[0];
 
   // Auto-advance hero carousel (6 seconds)
   useEffect(() => {
-    if (isPaused || featuredCars.length <= 1) return;
+    if (isPaused || featuredCars.length <= 1 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const interval = setInterval(() => {
       setCarouselIndex((prev) => (prev + 1) % featuredCars.length);
     }, 6000);
@@ -55,35 +56,35 @@ export default function HomePage() {
 
   // Available brands in stock
   const brands = useMemo(
-    () => Array.from(new Set(MOCK_CARS.map((c) => c.marca))).sort(),
+    () => Array.from(new Set(AVAILABLE_CARS.map((c) => c.marca))).sort(),
     []
   );
 
   // Real-time cars count matching the search pill
   const matchingCarsCount = useMemo(() => {
-    return MOCK_CARS.filter((c) => {
+    return AVAILABLE_CARS.filter((c) => {
       if (selectedBrand && c.marca.toLowerCase() !== selectedBrand.toLowerCase()) return false;
-      if (searchModel && !c.modelo.toLowerCase().includes(searchModel.toLowerCase())) return false;
+      if (searchModel && !matchesModel(c, searchModel)) return false;
       return true;
     }).length;
   }, [selectedBrand, searchModel]);
 
   // Cars matching the interactive budget slider (up to 3 cars)
   const budgetCars = useMemo(() => {
-    return MOCK_CARS.filter((c) => c.preco <= budget).slice(0, 3);
+    return AVAILABLE_CARS.filter((c) => c.preco <= budget).slice(0, 3);
   }, [budget]);
 
   // Recent 6 arrivals for the grid section
-  const recentCars = useMemo(() => MOCK_CARS.slice(0, 6), []);
+  const recentCars = useMemo(() => AVAILABLE_CARS.slice(0, 6), []);
 
   // 5 distinct categories without redundant "familiar"
   const typeCounts = useMemo(() => {
     return {
-      citadino: MOCK_CARS.filter((c) => c.segmento === 'Citadino').length,
-      suv: MOCK_CARS.filter((c) => c.segmento === 'SUV').length,
-      carrinha: MOCK_CARS.filter((c) => c.segmento === 'Station Wagon').length,
-      eletrico: MOCK_CARS.filter((c) => c.combustivel === 'Elétrico' || c.combustivel === 'Híbrido').length,
-      automatico: MOCK_CARS.filter((c) => c.caixa === 'Automática').length,
+      citadino: AVAILABLE_CARS.filter((c) => c.segmento === 'Citadino').length,
+      suv: AVAILABLE_CARS.filter((c) => c.segmento === 'SUV').length,
+      carrinha: AVAILABLE_CARS.filter((c) => c.segmento === 'Station Wagon').length,
+      eletrico: AVAILABLE_CARS.filter((c) => c.combustivel === 'Elétrico' || c.combustivel === 'Híbrido').length,
+      automatico: AVAILABLE_CARS.filter((c) => c.caixa === 'Automática').length,
     };
   }, []);
 
@@ -107,6 +108,7 @@ export default function HomePage() {
           ======================================================== */}
       <section
         className="relative min-h-[calc(100svh-72px)] lg:max-h-[820px] bg-bg-0 text-text flex flex-col justify-between overflow-hidden pt-20 sm:pt-24 pb-2"
+        onFocusCapture={() => setIsPaused(true)}
         onMouseEnter={() => setIsPaused(true)}
         onMouseLeave={() => setIsPaused(false)}
       >
@@ -136,7 +138,7 @@ export default function HomePage() {
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-bg-2/90 border border-line mb-[clamp(8px,1.5vh,16px)] w-fit backdrop-blur-md shadow-sm">
                 <span className="w-1.5 h-1.5 rounded-full bg-brand animate-pulse"></span>
                 <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-widest text-text-muted">
-                  Stand automóvel em Amadora
+                  Ponto Car · Protótipo de demonstração
                 </span>
               </div>
 
@@ -148,20 +150,20 @@ export default function HomePage() {
 
               {/* Subtítulo 17-19px */}
               <p className="text-[16px] sm:text-[18px] text-text-muted mb-[clamp(12px,2vh,20px)] max-w-lg font-normal leading-relaxed">
-                Viaturas selecionadas com <strong className="text-text font-semibold">{siteConfig.warranty}</strong>, financiamento flexível em até 120 meses e retoma na hora.
+                Explore o <strong className="text-text font-semibold">catálogo de demonstração</strong>. Viaturas, fotografias e preços são exemplos, sem disponibilidade real confirmada.
               </p>
 
               {/* Barra de Pesquisa Rápida (~60px de altura) */}
-              <div className="bg-bg-2/95 backdrop-blur-md p-2 rounded-2xl border border-line shadow-card max-w-xl mb-[clamp(8px,1.5vh,14px)] relative h-[56px] sm:h-[60px] flex items-center">
+              <div className="bg-bg-2/95 backdrop-blur-md p-2 rounded-2xl border border-line shadow-card max-w-xl mb-[clamp(8px,1.5vh,14px)] relative sm:h-[60px] flex items-center">
                 {/* Linha vermelha no topo */}
                 <div className="absolute top-0 inset-x-4 h-[1px] bg-gradient-to-r from-transparent via-brand/40 to-transparent"></div>
 
-                <div className="flex items-center gap-2 w-full h-full">
-                  <div className="flex-1 h-full">
-                    <select
+                <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full h-full">
+                  <div className="flex-1 min-w-0 h-full">
+                    <select aria-label="Marca da viatura"
                       value={selectedBrand}
                       onChange={(e) => setSelectedBrand(e.target.value)}
-                      className="w-full h-full bg-bg-3 text-text text-xs sm:text-sm font-semibold rounded-xl px-3 border border-line outline-none focus:border-brand cursor-pointer transition-colors"
+                      className="w-full h-11 sm:h-full bg-bg-3 text-text text-xs sm:text-sm font-semibold rounded-xl px-3 border border-line outline-none focus:border-brand cursor-pointer transition-colors"
                     >
                       <option value="">Todas as marcas</option>
                       {brands.map((b) => (
@@ -172,19 +174,19 @@ export default function HomePage() {
                     </select>
                   </div>
 
-                  <div className="flex-1 h-full">
-                    <input
+                  <div className="flex-1 min-w-0 h-full">
+                    <input aria-label="Modelo da viatura"
                       type="text"
                       placeholder="Modelo"
                       value={searchModel}
                       onChange={(e) => setSearchModel(e.target.value)}
-                      className="w-full h-full bg-bg-3 text-text text-xs sm:text-sm rounded-xl px-3 border border-line outline-none focus:border-brand transition-colors placeholder:text-text-muted/60"
+                      className="w-full h-11 sm:h-full bg-bg-3 text-text text-xs sm:text-sm rounded-xl px-3 border border-line outline-none focus:border-brand transition-colors placeholder:text-text-muted/60"
                     />
                   </div>
 
                   <Link
                     href={`/stock?${selectedBrand ? `marca=${encodeURIComponent(selectedBrand)}&` : ''}${searchModel ? `modelo=${encodeURIComponent(searchModel)}` : ''}`}
-                    className="h-full bg-brand hover:bg-brand-hot text-white font-display font-bold text-xs sm:text-sm px-4 sm:px-5 rounded-xl transition-all flex items-center justify-center gap-1.5 group shadow-brand-sm flex-shrink-0"
+                    className="col-span-2 h-11 sm:h-full bg-brand hover:bg-brand-hot text-white font-display font-bold text-xs sm:text-sm px-4 sm:px-5 rounded-xl transition-all flex items-center justify-center gap-1.5 group shadow-brand-sm flex-shrink-0"
                   >
                     <span>
                       Ver {matchingCarsCount} {matchingCarsCount === 1 ? 'viatura' : 'viaturas'}
@@ -383,7 +385,7 @@ export default function HomePage() {
                       <div className="flex items-center justify-between gap-3 pt-2.5 border-t border-line">
                         <div className="flex items-baseline gap-2">
                           <span className="text-[10px] uppercase tracking-wider text-text-muted font-semibold hidden sm:inline">
-                            Chave-na-Mão:
+                            Preço ilustrativo:
                           </span>
                           <span className="text-[28px] sm:text-[34px] font-[800] text-text tracking-tight tabular-nums whitespace-nowrap leading-none">
                             {formatPrice(currentHeroCar.preco)}
@@ -454,40 +456,40 @@ export default function HomePage() {
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 items-center text-center w-full">
             <div className="p-1.5">
               <span className="font-display font-black text-xl sm:text-2xl text-text block tracking-tight">
-                36 <span className="text-brand text-xl">meses</span>
+                Catálogo <span className="text-brand text-xl">demo</span>
               </span>
               <span className="text-[11px] uppercase tracking-wider text-text-muted font-bold block mt-0.5">
-                Garantia incluída
+                Exemplos ilustrativos
               </span>
             </div>
 
             <div className="p-3 relative">
               <div className="hidden md:block absolute left-0 top-1/2 -translate-y-1/2 w-[1px] h-8 bg-gradient-to-b from-transparent via-brand to-transparent"></div>
               <span className="font-display font-black text-2xl sm:text-3xl text-text block tracking-tight">
-                120 <span className="text-brand text-xl">meses</span>
+                Simulador
               </span>
               <span className="text-[11px] uppercase tracking-wider text-text-muted font-bold block mt-0.5">
-                Financiamento flexível
+                Cálculo indicativo
               </span>
             </div>
 
             <div className="p-3 relative">
               <div className="hidden md:block absolute left-0 top-1/2 -translate-y-1/2 w-[1px] h-8 bg-gradient-to-b from-transparent via-brand to-transparent"></div>
               <span className="font-display font-black text-2xl sm:text-3xl text-text block tracking-tight">
-                Retoma <span className="text-brand text-xl">na hora</span>
+                Retoma
               </span>
               <span className="text-[11px] uppercase tracking-wider text-text-muted font-bold block mt-0.5">
-                Avaliação imediata
+                Consulte o stand
               </span>
             </div>
 
             <div className="p-3 relative">
               <div className="hidden md:block absolute left-0 top-1/2 -translate-y-1/2 w-[1px] h-8 bg-gradient-to-b from-transparent via-brand to-transparent"></div>
               <span className="font-display font-black text-2xl sm:text-3xl text-text block tracking-tight tabular-nums">
-                {MOCK_CARS.length} <span className="text-brand text-xl">viaturas</span>
+                {AVAILABLE_CARS.length} <span className="text-brand text-xl">viaturas</span>
               </span>
               <span className="text-[11px] uppercase tracking-wider text-text-muted font-bold block mt-0.5">
-                Em stock em Amadora
+                Exemplos no catálogo
               </span>
             </div>
           </div>
@@ -500,27 +502,27 @@ export default function HomePage() {
       <div className="w-full bg-bg-1 text-silver overflow-hidden py-3 border-y border-line relative z-20">
         <div className="animate-marquee-slow whitespace-nowrap text-xs font-bold tracking-widest uppercase flex items-center gap-8">
           <span className="inline-flex items-center gap-5">
-            <span>GARANTIA ATÉ 36 MESES</span>
+            <span>CATÁLOGO DE DEMONSTRAÇÃO</span>
             <span className="text-brand text-sm">●</span>
-            <span>FINANCIAMENTO ATÉ 120 MESES</span>
+            <span>SIMULAÇÃO INDICATIVA</span>
             <span className="text-brand text-sm">●</span>
-            <span>RETOMA NA HORA</span>
+            <span>PEDIDO DE RETOMA</span>
             <span className="text-brand text-sm">●</span>
             <span>STAND EM AMADORA</span>
             <span className="text-brand text-sm">●</span>
-            <span>OFICINA & PÓS-VENDA</span>
+            <span>CONDIÇÕES A CONFIRMAR</span>
             <span className="text-brand text-sm">●</span>
           </span>
           <span className="inline-flex items-center gap-5">
-            <span>GARANTIA ATÉ 36 MESES</span>
+            <span>CATÁLOGO DE DEMONSTRAÇÃO</span>
             <span className="text-brand text-sm">●</span>
-            <span>FINANCIAMENTO ATÉ 120 MESES</span>
+            <span>SIMULAÇÃO INDICATIVA</span>
             <span className="text-brand text-sm">●</span>
-            <span>RETOMA NA HORA</span>
+            <span>PEDIDO DE RETOMA</span>
             <span className="text-brand text-sm">●</span>
             <span>STAND EM AMADORA</span>
             <span className="text-brand text-sm">●</span>
-            <span>OFICINA & PÓS-VENDA</span>
+            <span>CONDIÇÕES A CONFIRMAR</span>
             <span className="text-brand text-sm">●</span>
           </span>
         </div>
@@ -646,11 +648,11 @@ export default function HomePage() {
                 <span className="w-5 h-[1.5px] bg-brand animate-line-expand"></span>
                 <span className="w-1.5 h-1.5 rounded-full bg-brand"></span>
                 <span className="text-[11px] font-bold uppercase tracking-widest text-brand-text">
-                  Últimas Entradas
+                  Exemplos do Catálogo
                 </span>
               </div>
               <h2 className="font-display font-black text-[clamp(26px,2.6vw,40px)] text-text tracking-tight [text-wrap:balance]">
-                Recém-chegados ao Stand<span className="text-brand inline-block ml-1">●</span>
+                Explore o catálogo demo<span className="text-brand inline-block ml-1">●</span>
               </h2>
             </div>
 
@@ -658,7 +660,7 @@ export default function HomePage() {
               href="/stock"
               className="inline-flex items-center gap-2 font-display font-bold text-sm text-text hover:text-white transition-colors group"
             >
-              <span>Ver todo o stock ({MOCK_CARS.length} viaturas)</span>
+              <span>Ver catálogo demo ({AVAILABLE_CARS.length} exemplos)</span>
               <span className="w-6 h-6 rounded-full bg-brand text-white flex items-center justify-center text-xs group-hover:translate-x-1 transition-transform">
                 <ArrowRight className="w-3.5 h-3.5" />
               </span>
@@ -686,7 +688,7 @@ export default function HomePage() {
               <span className="w-5 h-[1.5px] bg-brand animate-line-expand"></span>
               <span className="w-1.5 h-1.5 rounded-full bg-brand"></span>
               <span className="text-[11px] font-bold uppercase tracking-widest text-brand-text">
-                Escolha do Especialista
+                Exemplo em Destaque
               </span>
             </div>
             <h2 className="font-display font-black text-[clamp(26px,2.6vw,40px)] text-text tracking-tight [text-wrap:balance]">
@@ -711,7 +713,7 @@ export default function HomePage() {
                 />
                 <div className="absolute top-4 left-4 z-10">
                   <span className="px-3.5 py-1.5 bg-brand text-white text-xs font-bold uppercase tracking-wider rounded-full shadow-brand-sm">
-                    Recomendação Stand
+                    Demonstração
                   </span>
                 </div>
               </div>
@@ -750,14 +752,14 @@ export default function HomePage() {
                   </div>
 
                   <p className="text-xs sm:text-sm text-text-muted leading-relaxed mb-6 line-clamp-3">
-                    {editorialCar.descricao}
+                    <strong>Descrição de demonstração: </strong>{editorialCar.descricao}
                   </p>
                 </div>
 
                 <div>
                   <div className="mb-6">
                     <span className="text-xs text-text-muted block mb-0.5 uppercase tracking-wider text-[10px]">
-                      Preço Chave-na-Mão:
+                      Preço ilustrativo:
                     </span>
                     <span className="font-display font-black text-3xl sm:text-4xl text-text tracking-tight tabular-nums whitespace-nowrap">
                       {formatPrice(editorialCar.preco)}
@@ -773,7 +775,7 @@ export default function HomePage() {
                       <ArrowRight className="w-4 h-4" />
                     </Link>
                     <a
-                      href={`https://wa.me/351912339030?text=${encodeURIComponent(
+                      href={`${siteConfig.whatsapp.url}?text=${encodeURIComponent(
                         `Olá! Tenho interesse no ${editorialCar.marca} ${editorialCar.modelo} em destaque (${formatPrice(editorialCar.preco)}).`
                       )}`}
                       target="_blank"
@@ -814,7 +816,7 @@ export default function HomePage() {
                 Viaturas à medida do seu orçamento<span className="text-brand inline-block ml-1">●</span>
               </h2>
               <p className="text-[16px] sm:text-[18px] text-text-muted max-w-xl mx-auto font-normal leading-relaxed">
-                Arraste o cursor para definir o seu investimento máximo e descubra imediatamente as viaturas disponíveis.
+                Arraste o cursor para explorar exemplos de viaturas dentro do valor indicado. Os preços são ilustrativos.
               </p>
 
               {/* Slider com ponto vermelho e acento */}
@@ -829,7 +831,7 @@ export default function HomePage() {
                 </div>
 
                 <input
-                  type="range"
+                  type="range" aria-label="Orçamento máximo"
                   min="6000"
                   max="26000"
                   step="500"
@@ -914,7 +916,7 @@ export default function HomePage() {
                   Financiamento Automóvel
                 </h3>
                 <p className="text-text-muted text-xs sm:text-sm leading-relaxed mb-6">
-                  Soluções flexíveis até 120 meses com intermediação de crédito junto das principais financeiras credenciadas. [A confirmar]
+                  Consulte o simulador indicativo e contacte-nos para confirmar as condições de financiamento aplicáveis.
                 </p>
               </div>
               <Link
@@ -944,7 +946,7 @@ export default function HomePage() {
                   Viatura sob Encomenda
                 </h3>
                 <p className="text-text-muted text-xs sm:text-sm leading-relaxed mb-6">
-                  Procura uma viatura específica? Localizamos, vistoriamos e entregamos o carro exatamente como deseja com garantia total.
+                  Indique a viatura que procura e confirme com o stand a possibilidade de encomenda e as condições aplicáveis.
                 </p>
               </div>
               <Link
@@ -974,7 +976,7 @@ export default function HomePage() {
                   Compramos o Seu Carro
                 </h3>
                 <p className="text-text-muted text-xs sm:text-sm leading-relaxed mb-6">
-                  Avaliação presencial ou online sem compromisso. Processo transparente com apoio em toda a transferência documental. [A confirmar]
+                  Avaliação presencial ou online sem compromisso. Contacte-nos para confirmar o processo e a documentação necessária.
                 </p>
               </div>
               <Link
@@ -1003,13 +1005,13 @@ export default function HomePage() {
 
         <div className="max-w-[1320px] mx-auto px-6 sm:px-8 text-center relative z-10">
           <span className="inline-block py-1 px-3.5 rounded-full bg-bg-0/30 text-white text-[11px] font-bold uppercase tracking-widest mb-4 backdrop-blur-sm">
-            Retoma Imediata
+            Pedido de retoma
           </span>
           <h2 className="font-display font-black text-[clamp(28px,3.8vw,56px)] tracking-tight mb-4 leading-tight text-white [text-wrap:balance]">
-            Quer vender o seu carro? Avaliamos na hora.
+            Quer vender o seu carro? Fale connosco.
           </h2>
           <p className="text-white/90 text-[16px] sm:text-[18px] max-w-2xl mx-auto mb-8 leading-relaxed font-normal">
-            Faça uma avaliação presencial ou online sem qualquer compromisso. Pagamento rápido, sem burocracias e com apoio em todo o processo.
+            Prepare os dados da sua viatura e contacte o stand pelo WhatsApp para conhecer o processo de avaliação e as condições aplicáveis.
           </p>
 
           <div className="flex flex-col sm:flex-row justify-center items-center gap-4">
@@ -1019,7 +1021,7 @@ export default function HomePage() {
               size="lg"
               className="w-full sm:w-auto"
             >
-              Pedir Avaliação Gratuita
+              Pedir Avaliação
             </Button>
             <Button
               href={siteConfig.whatsapp.url}
@@ -1061,7 +1063,7 @@ export default function HomePage() {
                 Escolha a sua Viatura
               </h3>
               <p className="text-text-muted text-xs leading-relaxed">
-                Consulte o nosso catálogo com fotos reais, dados de quilometragem autênticos e preços transparentes.
+                Explore exemplos de viaturas, compare características e guarde favoritos durante a navegação neste protótipo.
               </p>
             </div>
 
@@ -1074,7 +1076,7 @@ export default function HomePage() {
                 Visite e Teste
               </h3>
               <p className="text-text-muted text-xs leading-relaxed">
-                Visite o nosso stand em Amadora e realize um test-drive completo sem qualquer compromisso.
+                Contacte o stand para confirmar a disponibilidade real e combinar uma visita.
               </p>
             </div>
 
@@ -1084,10 +1086,10 @@ export default function HomePage() {
                 3
               </div>
               <h3 className="font-display font-bold text-lg text-text mb-2">
-                Conduza com Garantia
+                Confirme as Condições
               </h3>
               <p className="text-text-muted text-xs leading-relaxed">
-                Apoiamos no financiamento e registo. Leve a sua viatura chave-na-mão com garantia até 36 meses.
+                Confirme com o stand o preço, a garantia e as condições aplicáveis à viatura real antes de decidir.
               </p>
             </div>
           </div>
@@ -1098,16 +1100,16 @@ export default function HomePage() {
       <div className="red-divider"></div>
 
       {/* ========================================================
-          9. LOCALIZAÇÃO + MAPA + ESTADO "ABERTO AGORA" (Superfície --bg-1)
+          9. LOCALIZAÇÃO E CONTACTOS (Superfície --bg-1)
           ======================================================== */}
       <section className="py-[clamp(56px,8vh,96px)] bg-bg-1 relative">
         <div className="max-w-[1320px] mx-auto px-6 sm:px-8">
           <div className="grid lg:grid-cols-2 gap-12 items-center">
             <div>
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-bg-2 border border-line shadow-sm mb-4">
-                <span className="w-2 h-2 rounded-full bg-whatsapp animate-pulse"></span>
+                <span className="w-2 h-2 rounded-full bg-brand"></span>
                 <span className="text-[11px] font-bold uppercase tracking-widest text-text">
-                  Aberto Agora
+                  Confirme o horário
                 </span>
               </div>
 
@@ -1135,7 +1137,7 @@ export default function HomePage() {
                   </span>
                   <p className="font-semibold text-text flex items-center gap-1.5">
                     <Clock className="w-4 h-4 text-brand" />
-                    <span>{siteConfig.location.openingHours.weekdays}</span>
+                    <span>{siteConfig.location.openingHours}</span>
                   </p>
                 </div>
 
@@ -1174,19 +1176,7 @@ export default function HomePage() {
 
             {/* Mapa Interativo Dark */}
             <div className="h-80 sm:h-96 rounded-3xl overflow-hidden border border-line shadow-card relative bg-bg-2">
-              <iframe
-                title="Localização do Stand Ponto Car em Amadora"
-                src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d12444.607141517728!2d-9.2392476!3d38.7565103!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0xd1ecc78b3fb8bb7%3A0x6b4f74d75d691e8!2sAmadora%2C%20Portugal!5e0!3m2!1spt-PT!2spt!4v1700000000000!5m2!1spt-PT!2spt"
-                width="100%"
-                height="100%"
-                style={{
-                  border: 0,
-                  filter: 'invert(90%) hue-rotate(180deg) brightness(85%) contrast(120%)',
-                }}
-                allowFullScreen={true}
-                loading="lazy"
-                referrerPolicy="no-referrer-when-downgrade"
-              />
+              <LocationLink />
             </div>
           </div>
         </div>

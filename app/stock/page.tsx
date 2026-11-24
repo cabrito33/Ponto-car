@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useMemo, useEffect, Suspense } from 'react';
-import { useSearchParams, useRouter, usePathname } from 'next/navigation';
+import { useState, useMemo, Suspense } from 'react';
+import { useSearchParams, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import {
   SlidersHorizontal,
@@ -19,72 +19,60 @@ import {
   Fuel,
   Cog,
 } from 'lucide-react';
-import { MOCK_CARS } from '@/lib/types';
+import { AVAILABLE_CARS, matchesModel } from '@/lib/data';
 import { CarCard } from '@/components/cars/CarCard';
 import { PageCover } from '@/components/layout/PageCover';
 
 function StockContent() {
   const searchParams = useSearchParams();
-  const router = useRouter();
   const pathname = usePathname();
 
-  // Read initial values from URL query parameters
-  const initialMarca = searchParams.get('marca') || '';
-  const initialModelo = searchParams.get('modelo') || '';
-  const initialPrecoMax = searchParams.get('precoMax') ? Number(searchParams.get('precoMax')) : '';
-  const initialAnoMin = searchParams.get('anoMin') ? Number(searchParams.get('anoMin')) : '';
-  const initialAnoMax = searchParams.get('anoMax') ? Number(searchParams.get('anoMax')) : '';
-  const initialKmMax = searchParams.get('kmMax') ? Number(searchParams.get('kmMax')) : '';
-  const initialCombustivel = searchParams.get('combustivel') || '';
-  const initialCaixa = searchParams.get('caixa') || '';
-  const initialSegmento = searchParams.get('segmento') || '';
-  const initialIva = searchParams.get('iva') === 'true';
+  const readNumber = (key: string): number | '' => {
+    const raw = searchParams.get(key);
+    const value = Number(raw);
+    return raw && Number.isFinite(value) && value >= 0 ? value : '';
+  };
 
-  // Shared Filter State
-  const [marca, setMarca] = useState<string>(initialMarca);
-  const [modelo, setModelo] = useState<string>(initialModelo);
-  const [combustivel, setCombustivel] = useState<string>(initialCombustivel);
-  const [caixa, setCaixa] = useState<string>(initialCaixa);
-  const [segmento, setSegmento] = useState<string>(initialSegmento);
-  const [precoMax, setPrecoMax] = useState<number | ''>(initialPrecoMax);
-  const [anoMin, setAnoMin] = useState<number | ''>(initialAnoMin);
-  const [anoMax, setAnoMax] = useState<number | ''>(initialAnoMax);
-  const [kmMax, setKmMax] = useState<number | ''>(initialKmMax);
-  const [ivaDedutivelOnly, setIvaDedutivelOnly] = useState<boolean>(initialIva);
-  const [orderBy, setOrderBy] = useState<string>('recentes');
-
-  // Expanded detailed search in floating panel
+  const setParam = (key: string, value: string | number | boolean) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (value === '' || value === false) params.delete(key);
+    else params.set(key, String(value));
+    const query = params.toString();
+    window.history.replaceState(null, '', query ? `${pathname}?${query}` : pathname);
+  };
+  const marca = searchParams.get('marca') || '';
+  const setMarca = (value: string) => setParam('marca', value);
+  const modelo = searchParams.get('modelo') || '';
+  const setModelo = (value: string) => setParam('modelo', value);
+  const combustivel = searchParams.get('combustivel') || '';
+  const setCombustivel = (value: string) => setParam('combustivel', value);
+  const caixa = searchParams.get('caixa') || '';
+  const setCaixa = (value: string) => setParam('caixa', value);
+  const segmento = searchParams.get('segmento') || '';
+  const setSegmento = (value: string) => setParam('segmento', value);
+  const precoMax = readNumber('precoMax');
+  const setPrecoMax = (value: number | '') => setParam('precoMax', value);
+  const anoMin = readNumber('anoMin');
+  const setAnoMin = (value: number | '') => setParam('anoMin', value);
+  const anoMax = readNumber('anoMax');
+  const setAnoMax = (value: number | '') => setParam('anoMax', value);
+  const kmMax = readNumber('kmMax');
+  const setKmMax = (value: number | '') => setParam('kmMax', value);
+  const ivaDedutivelOnly = searchParams.get('iva') === 'true';
+  const setIvaDedutivelOnly = (value: boolean) => setParam('iva', value);
+  const [orderBy, setOrderBy] = useState('recentes');
   const [detailedOpen, setDetailedOpen] = useState(false);
 
-  // Sync state with URL searchParams
-  useEffect(() => {
-    const params = new URLSearchParams();
-    if (marca) params.set('marca', marca);
-    if (modelo) params.set('modelo', modelo);
-    if (precoMax !== '') params.set('precoMax', precoMax.toString());
-    if (anoMin !== '') params.set('anoMin', anoMin.toString());
-    if (anoMax !== '') params.set('anoMax', anoMax.toString());
-    if (kmMax !== '') params.set('kmMax', kmMax.toString());
-    if (combustivel) params.set('combustivel', combustivel);
-    if (caixa) params.set('caixa', caixa);
-    if (segmento) params.set('segmento', segmento);
-    if (ivaDedutivelOnly) params.set('iva', 'true');
-
-    const queryString = params.toString();
-    const newUrl = queryString ? `${pathname}?${queryString}` : pathname;
-    window.history.replaceState(null, '', newUrl);
-  }, [marca, modelo, precoMax, anoMin, anoMax, kmMax, combustivel, caixa, segmento, ivaDedutivelOnly, pathname]);
-
   // Dynamic filter options based on stock
-  const marcas = useMemo(() => Array.from(new Set(MOCK_CARS.map((c) => c.marca))).sort(), []);
-  const segmentos = useMemo(() => Array.from(new Set(MOCK_CARS.map((c) => c.segmento))).sort(), []);
-  const combustiveis = ['Diesel', 'Gasolina', 'Híbrido', 'Elétrico'];
+  const marcas = useMemo(() => Array.from(new Set(AVAILABLE_CARS.map((c) => c.marca))).sort(), []);
+  const segmentos = useMemo(() => Array.from(new Set(AVAILABLE_CARS.map((c) => c.segmento))).sort(), []);
+  const combustiveis = ['Diesel', 'Gasolina', 'Híbrido', 'Elétrico', 'GPL'];
 
   // Filtered & Sorted Cars
   const filteredCars = useMemo(() => {
-    return MOCK_CARS.filter((car) => {
+    return AVAILABLE_CARS.filter((car) => {
       if (marca && car.marca.toLowerCase() !== marca.toLowerCase()) return false;
-      if (modelo && !car.modelo.toLowerCase().includes(modelo.toLowerCase())) return false;
+      if (modelo && !matchesModel(car, modelo)) return false;
       if (combustivel && car.combustivel.toLowerCase() !== combustivel.toLowerCase()) return false;
       if (caixa && car.caixa.toLowerCase() !== caixa.toLowerCase()) return false;
       if (segmento && car.segmento.toLowerCase() !== segmento.toLowerCase()) return false;
@@ -112,16 +100,7 @@ function StockContent() {
 
   // Reset all filters
   const clearFilters = () => {
-    setMarca('');
-    setModelo('');
-    setCombustivel('');
-    setCaixa('');
-    setSegmento('');
-    setPrecoMax('');
-    setAnoMin('');
-    setAnoMax('');
-    setKmMax('');
-    setIvaDedutivelOnly(false);
+    window.history.replaceState(null, '', pathname);
     setOrderBy('recentes');
   };
 
@@ -160,7 +139,7 @@ function StockContent() {
         image="/covers/stock-cover.webp"
         eyebrow="STOCK"
         title="Encontre o seu próximo carro"
-        subtitle={`${MOCK_CARS.length} viaturas disponíveis em Amadora com garantia até 36 meses.`}
+        subtitle={`${AVAILABLE_CARS.length} exemplos com estado disponível. Catálogo de demonstração, sem stock real.`}
         breadcrumbs={[{ label: 'Stock' }]}
       >
         {/* ========================================================
@@ -180,10 +159,10 @@ function StockContent() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
             {/* Marca */}
             <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
+              <label htmlFor="filter-1" className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
                 Marca
               </label>
-              <select
+              <select id="filter-1"
                 value={marca}
                 onChange={(e) => setMarca(e.target.value)}
                 className="w-full h-[50px] sm:h-[52px] px-3.5 border border-line rounded-xl font-semibold text-xs text-text bg-bg-3 focus:border-brand outline-none transition-colors"
@@ -199,11 +178,11 @@ function StockContent() {
 
             {/* Modelo */}
             <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
+              <label htmlFor="filter-2" className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
                 Modelo
               </label>
               <div className="relative">
-                <input
+                <input id="filter-2"
                   type="text"
                   placeholder="Ex: Astra, C 200, Up!..."
                   value={modelo}
@@ -216,10 +195,10 @@ function StockContent() {
 
             {/* Preço Máximo */}
             <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
+              <label htmlFor="filter-3" className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
                 Preço Máximo
               </label>
-              <select
+              <select id="filter-3"
                 value={precoMax}
                 onChange={(e) => setPrecoMax(e.target.value ? Number(e.target.value) : '')}
                 className="w-full h-[50px] sm:h-[52px] px-3.5 border border-line rounded-xl font-semibold text-xs text-text bg-bg-3 focus:border-brand outline-none transition-colors"
@@ -235,10 +214,10 @@ function StockContent() {
 
             {/* Combustível */}
             <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
+              <label htmlFor="filter-4" className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1">
                 Combustível
               </label>
-              <select
+              <select id="filter-4"
                 value={combustivel}
                 onChange={(e) => setCombustivel(e.target.value)}
                 className="w-full h-[50px] sm:h-[52px] px-3.5 border border-line rounded-xl font-semibold text-xs text-text bg-bg-3 focus:border-brand outline-none transition-colors"
@@ -259,7 +238,7 @@ function StockContent() {
                 onClick={scrollToGrid}
                 className="w-full h-[50px] sm:h-[52px] px-4 bg-brand hover:bg-brand-hot text-white font-display font-bold text-xs uppercase tracking-wider rounded-xl transition-all shadow-brand-sm flex items-center justify-center gap-2 group hover:scale-[1.01]"
               >
-                <span>Ver {filteredCars.length} resultados</span>
+                <span>Ver {filteredCars.length} {filteredCars.length === 1 ? 'resultado' : 'resultados'}</span>
                 <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1" />
               </button>
             </div>
@@ -340,6 +319,8 @@ function StockContent() {
 
               <button
                 type="button"
+                aria-expanded={detailedOpen}
+                aria-controls="detailed-filters"
                 onClick={() => setDetailedOpen(!detailedOpen)}
                 className="text-xs font-bold text-text hover:text-brand-text flex items-center gap-1.5 transition-colors focus:outline-none"
               >
@@ -350,14 +331,14 @@ function StockContent() {
           </div>
 
           {/* Secção Expandida: Pesquisa Detalhada */}
-          {detailedOpen && (
+          <div id="detailed-filters" hidden={!detailedOpen}>
             <div className="mt-4 pt-4 border-t border-line grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs animate-in fade-in duration-200">
               {/* Caixa de Velocidades */}
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1.5">
+                <label htmlFor="filter-5" className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1.5">
                   Caixa de Velocidades
                 </label>
-                <select
+                <select id="filter-5"
                   value={caixa}
                   onChange={(e) => setCaixa(e.target.value)}
                   className="w-full px-3.5 py-2.5 border border-line rounded-xl font-semibold text-text bg-bg-3 focus:border-brand outline-none transition-colors"
@@ -370,10 +351,10 @@ function StockContent() {
 
               {/* Segmento / Tipologia */}
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1.5">
+                <label htmlFor="filter-6" className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1.5">
                   Segmento
                 </label>
-                <select
+                <select id="filter-6"
                   value={segmento}
                   onChange={(e) => setSegmento(e.target.value)}
                   className="w-full px-3.5 py-2.5 border border-line rounded-xl font-semibold text-text bg-bg-3 focus:border-brand outline-none transition-colors"
@@ -389,10 +370,10 @@ function StockContent() {
 
               {/* Ano Mínimo */}
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1.5">
+                <label htmlFor="filter-7" className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1.5">
                   Ano Mínimo
                 </label>
-                <input
+                <input id="filter-7"
                   type="number"
                   placeholder="Ex: 2014"
                   value={anoMin}
@@ -403,10 +384,10 @@ function StockContent() {
 
               {/* Quilómetros Máximos */}
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1.5">
+                <label htmlFor="filter-8" className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1.5">
                   Quilómetros Máx.
                 </label>
-                <input
+                <input id="filter-8"
                   type="number"
                   placeholder="Ex: 150000"
                   value={kmMax}
@@ -415,7 +396,7 @@ function StockContent() {
                 />
               </div>
             </div>
-          )}
+          </div>
         </div>
       </PageCover>
 
@@ -446,10 +427,10 @@ function StockContent() {
               <div className="space-y-4 text-xs font-semibold">
                 {/* Marca */}
                 <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1.5">
+                  <label htmlFor="filter-9" className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1.5">
                     Marca
                   </label>
-                  <select
+                  <select id="filter-9"
                     value={marca}
                     onChange={(e) => setMarca(e.target.value)}
                     className="w-full px-3 py-2.5 border border-line rounded-xl font-semibold text-text bg-bg-3 focus:border-brand outline-none transition-colors"
@@ -465,10 +446,10 @@ function StockContent() {
 
                 {/* Combustível */}
                 <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1.5">
+                  <label htmlFor="filter-10" className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1.5">
                     Combustível
                   </label>
-                  <select
+                  <select id="filter-10"
                     value={combustivel}
                     onChange={(e) => setCombustivel(e.target.value)}
                     className="w-full px-3 py-2.5 border border-line rounded-xl font-semibold text-text bg-bg-3 focus:border-brand outline-none transition-colors"
@@ -484,10 +465,10 @@ function StockContent() {
 
                 {/* Caixa */}
                 <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1.5">
+                  <label htmlFor="filter-11" className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1.5">
                     Caixa
                   </label>
-                  <select
+                  <select id="filter-11"
                     value={caixa}
                     onChange={(e) => setCaixa(e.target.value)}
                     className="w-full px-3 py-2.5 border border-line rounded-xl font-semibold text-text bg-bg-3 focus:border-brand outline-none transition-colors"
@@ -500,10 +481,10 @@ function StockContent() {
 
                 {/* Preço Máximo */}
                 <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1.5">
+                  <label htmlFor="filter-12" className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1.5">
                     Preço Máximo (€)
                   </label>
-                  <input
+                  <input id="filter-12"
                     type="number"
                     placeholder="Ex: 20000"
                     value={precoMax}
@@ -514,10 +495,10 @@ function StockContent() {
 
                 {/* Ano Mínimo */}
                 <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1.5">
+                  <label htmlFor="filter-13" className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1.5">
                     Ano Mínimo
                   </label>
-                  <input
+                  <input id="filter-13"
                     type="number"
                     placeholder="Ex: 2015"
                     value={anoMin}
@@ -543,16 +524,16 @@ function StockContent() {
           </aside>
 
           {/* Grid de viaturas */}
-          <main className="flex-1">
+          <section aria-label="Resultados da pesquisa" className="flex-1 min-w-0">
             {/* Toolbar */}
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6 bg-bg-2 p-4 rounded-2xl border border-line shadow-card">
-              <span className="text-xs font-semibold text-text-muted">
+              <span role="status" className="text-xs font-semibold text-text-muted">
                 A mostrar <strong className="text-text font-bold tabular-nums">{filteredCars.length}</strong> {filteredCars.length === 1 ? 'viatura' : 'viaturas'}
               </span>
 
               <div className="flex items-center gap-2 w-full sm:w-auto">
-                <label className="text-xs text-text-muted whitespace-nowrap">Ordenar por:</label>
-                <select
+                <label htmlFor="filter-14" className="text-xs text-text-muted whitespace-nowrap">Ordenar por:</label>
+                <select id="filter-14"
                   value={orderBy}
                   onChange={(e) => setOrderBy(e.target.value)}
                   className="px-3 py-1.5 border border-line rounded-xl text-xs font-semibold bg-bg-3 text-text outline-none focus:border-brand transition-colors cursor-pointer"
@@ -584,7 +565,7 @@ function StockContent() {
                 <p className="text-text-muted text-xs max-w-sm mx-auto mb-6">
                   Tente ajustar os seus filtros ou faça um pedido de viatura sob encomenda.
                 </p>
-                <div className="flex justify-center gap-3">
+                <div className="flex flex-wrap justify-center gap-3">
                   <button
                     onClick={clearFilters}
                     className="px-5 py-2.5 bg-brand text-white text-xs font-bold uppercase tracking-wider rounded-xl hover:bg-brand-hot transition-colors shadow-brand-sm"
@@ -600,7 +581,7 @@ function StockContent() {
                 </div>
               </div>
             )}
-          </main>
+          </section>
         </div>
       </div>
     </div>

@@ -1,52 +1,30 @@
-import React from 'react';
-import { siteConfig } from '@/config/site-config';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { pageMetadata } from '@/lib/seo';
 
-export const metadata = {
-  title: 'Política de Cookies',
-  description: 'Informação sobre o uso de cookies no website do Ponto Car.',
-};
+export const metadata = pageMetadata('Política de Cookies', '/politica-de-cookies', 'Informação sobre as tecnologias e tratamentos do protótipo Ponto Car, sujeita a validação.');
 
-export default function PoliticaCookiesPage() {
-  return (
-    <div className="min-h-screen bg-bg-0 text-text flex flex-col">
-      <PageHeader
-        title="Política de Cookies"
-        breadcrumbs={[{ label: 'Política de Cookies' }]}
-        subtitle="Informação transparente sobre os ficheiros de suporte técnico e de preferências utilizados no website."
-      />
-
-      <div className="container mx-auto px-6 sm:px-8 py-[clamp(56px,8vh,96px)] flex-1 max-w-[1320px]">
-        <div className="bg-bg-2 rounded-3xl shadow-card border border-line p-8 sm:p-10 space-y-6 text-text-muted text-xs sm:text-sm leading-relaxed">
-          <h2 className="font-display font-bold text-base text-text">1. O que são cookies?</h2>
-          <p>
-            Cookies são ficheiros de texto simples que são armazenados no seu navegador ou dispositivo móvel quando acede a websites. Permitem reconhecer o seu dispositivo e memorizar preferências básicas de navegação para proporcionar uma experiência fluida.
-          </p>
-
-          <h2 className="font-display font-bold text-base text-text pt-3 border-t border-line">
-            2. Tipos de cookies utilizados pelo {siteConfig.name}
-          </h2>
-          <ul className="list-disc pl-5 space-y-2">
-            <li>
-              <strong>Cookies estritamente necessários:</strong> Essenciais para o funcionamento técnico do site, navegação e segurança. Não requerem consentimento prévio.
-            </li>
-            <li>
-              <strong>Cookies de funcionalidade e preferências:</strong> Guardam parâmetros como preferências de visualização do catálogo ou filtros de pesquisa ativos.
-            </li>
-          </ul>
-
-          <h2 className="font-display font-bold text-base text-text pt-3 border-t border-line">
-            3. Como gerir os cookies?
-          </h2>
-          <p>
-            Pode em qualquer altura configurar o seu navegador para recusar, bloquear ou eliminar cookies instalados. Note que a desativação de cookies estritamente necessários pode condicionar o correto funcionamento de certas funcionalidades do catálogo de viaturas.
-          </p>
-
-          <div className="pt-6 border-t border-line text-xs text-text-muted">
-            Última atualização: {new Date().getFullYear()} · Ponto Car
-          </div>
-        </div>
+export default function PolicyPage() {
+  return <div className="min-h-screen bg-bg-0 text-text flex flex-col">
+    <PageHeader title="Política de Cookies" breadcrumbs={[{ label: 'Política de Cookies' }]} subtitle="Informação sobre o protótipo — validação do proprietário e revisão jurídica pendentes." />
+    <div className="container mx-auto px-6 sm:px-8 py-[clamp(56px,8vh,96px)] flex-1 max-w-[1320px]">
+      <div className="bg-bg-2 rounded-3xl shadow-card border border-line p-8 sm:p-10 space-y-6 text-text-muted text-sm leading-relaxed">
+          <section className="space-y-3">
+            <h2 className="font-display font-bold text-base text-text">Estado deste documento</h2>
+            <p>Descrição técnica do protótipo em 18 de novembro de 2026, sujeita a confirmação do proprietário e revisão jurídica. A configuração efetiva do alojamento deve ser inspecionada antes da publicação comercial.</p>
+          </section>
+          <section className="space-y-3">
+            <h2 className="font-display font-bold text-base text-text">1. Tecnologias utilizadas</h2>
+            <p>O código deste protótipo não define cookies nem utiliza localStorage ou sessionStorage. Não integra analytics, publicidade ou rastreadores. Os filtros de pesquisa são parâmetros do URL. Favoritos e comparação existem apenas na memória da página e desaparecem quando a recarrega ou fecha.</p>
+          </section>
+          <section className="space-y-3">
+            <h2 className="font-display font-bold text-base text-text">2. Serviços externos</h2>
+            <p>O mapa foi substituído por um link que só abre o Google Maps após um clique. Ao abrir WhatsApp, redes sociais ou outros links externos, esses serviços podem utilizar tecnologias descritas nas suas próprias políticas. Este site não controla esses serviços.</p>
+          </section>
+          <section className="space-y-3">
+            <h2 className="font-display font-bold text-base text-text">3. Configuração e validação</h2>
+            <p>Pode gerir cookies e dados de sites nas definições do navegador. É necessário confirmar se a plataforma de alojamento introduz cookies ou outras tecnologias na versão publicada. Antes de adicionar analytics, mapas incorporados ou tecnologias não essenciais, reveja esta política e os requisitos de consentimento aplicáveis. Não é apresentado um consentimento fictício para tecnologias que o código não utiliza.</p>
+          </section>
       </div>
     </div>
-  );
+  </div>;
 }

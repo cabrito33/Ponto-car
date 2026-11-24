@@ -1,3 +1,5 @@
+// Contactos publicados em https://www.pontocar.pt/contactos (18-11-2026).
+// A publicação na fonte oficial não substitui a confirmação pelo proprietário.
 export const siteConfig = {
   name: 'Ponto Car',
   tagline: 'Comércio Automóvel',
@@ -13,17 +15,12 @@ export const siteConfig = {
   nif: '519369491',
   location: {
     city: 'Amadora',
-    address: 'Amadora, Portugal [Morada exata a confirmar com o stand]',
-    coords: { lat: 38.7565, lng: -9.2392 },
-    openingHours: {
-      weekdays: '[Horário a confirmar com o stand]',
-      saturday: '[Horário a confirmar com o stand]',
-      sunday: 'Encerrado',
-    },
+    address: 'Rua Comandante Ramiro Correia Nº2C Loja, 2700-206 Amadora',
+    openingHours: 'Contacte-nos para confirmar o horário antes da visita.',
   },
   contact: {
     phone: '+351 912 339 030',
-    email: '[Email a confirmar com o stand]',
+    email: 'vendas@pontocar.pt',
     whatsapp: 'https://wa.me/351912339030',
     whatsappFormatted: '+351 912 339 030',
     facebook: 'https://www.facebook.com/profile.php?id=61572165093294',
@@ -37,21 +34,10 @@ export const siteConfig = {
     facebook: 'https://www.facebook.com/profile.php?id=61572165093294',
     instagram: 'https://www.instagram.com/pontocar.pt',
   },
-  hours: {
-    weekdays: '[Horário a confirmar com o stand]',
-    saturday: '[Horário a confirmar com o stand]',
-    sunday: 'Encerrado',
-  },
   warranty: 'Garantia até 36 meses',
-  showMonthlyPrice: false, // Flag legal: ocultar "Desde X €/mês" até confirmação dos termos regulatórios
   financing: {
     maxTerm: 'Até 120 meses',
-    taxaBase: 0.08,
     maxPrazo: 120,
-  },
-  stockStats: {
-    totalCars: 12,
-    brands: ['Opel', 'Volkswagen', 'Mercedes-Benz', 'BMW', 'Audi', 'Toyota', 'Peugeot', 'Renault', 'Nissan'],
   },
   services: [
     {
@@ -77,9 +63,8 @@ export const siteConfig = {
     },
   ],
   placeholdersToConfirm: [
-    'Morada exata do stand em Amadora',
-    'Horário de funcionamento formal (segunda a sábado)',
-    'Endereço de email institucional',
+    'Confirmar telefone, email e morada publicados no site oficial',
+    'Horário de funcionamento de todos os dias',
     'Ano de fundação do stand / histórico da empresa',
   ],
 };
@@ -99,9 +84,3 @@ export const brandColors = {
   footerBg: '#23262B',
   whatsapp: '#25D366',
 };
-
-export function isOpenToday(): boolean {
-  if (typeof window === 'undefined') return true;
-  const day = new Date().getDay();
-  return day !== 0; // Aberto de Segunda a Sábado
-}

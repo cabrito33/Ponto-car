@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { Phone, MessageCircle, Menu, X } from 'lucide-react';
+import { SelectionLink } from '@/components/cars/CarSelection';
 import { siteConfig } from '@/config/site-config';
 
 export const Header = () => {
@@ -18,6 +19,13 @@ export const Header = () => {
     };
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  useEffect(() => { setMobileMenuOpen(false); }, [pathname]);
+  useEffect(() => {
+    const closeOnEscape = (e: KeyboardEvent) => { if (e.key === 'Escape') setMobileMenuOpen(false); };
+    document.addEventListener('keydown', closeOnEscape);
+    return () => document.removeEventListener('keydown', closeOnEscape);
   }, []);
 
   const navLinks = [
@@ -57,13 +65,14 @@ export const Header = () => {
         </Link>
 
         {/* Desktop Nav */}
-        <nav className="hidden lg:flex items-center gap-5 xl:gap-7 text-xs font-bold tracking-wider uppercase text-text flex-shrink-0">
+        <nav className="hidden xl:flex items-center gap-5 xl:gap-7 text-xs font-bold tracking-wider uppercase text-text flex-shrink-0">
           {navLinks.map((link) => {
             const isActive = pathname === link.href || (link.href !== '/' && pathname.startsWith(link.href));
             return (
               <Link
                 key={link.href}
                 href={link.href}
+                aria-current={isActive ? 'page' : undefined}
                 className={`transition-colors flex items-center gap-1.5 ${
                   isActive ? 'text-white font-black' : 'text-text hover:text-brand-hot'
                 }`}
@@ -73,6 +82,7 @@ export const Header = () => {
               </Link>
             );
           })}
+          <Link href="/selecionadas" className="hover:text-brand-hot">Seleção</Link>
         </nav>
 
         {/* CTAs */}
@@ -99,8 +109,10 @@ export const Header = () => {
         {/* Mobile menu toggle */}
         <button
           onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          className="lg:hidden p-2 text-text hover:text-brand focus:outline-none"
+          className="xl:hidden p-2 text-text hover:text-brand focus:outline-none"
           aria-label="Alternar menu móvel"
+          aria-expanded={mobileMenuOpen}
+          aria-controls="mobile-navigation"
         >
           {mobileMenuOpen ? <X className="w-6 h-6 text-text" /> : <Menu className="w-6 h-6 text-text" />}
         </button>
@@ -108,13 +120,14 @@ export const Header = () => {
 
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
-        <div className="lg:hidden bg-bg-1 border-t border-line px-6 pt-4 pb-8 space-y-4 shadow-card">
+        <nav id="mobile-navigation" aria-label="Navegação móvel" className="xl:hidden bg-bg-1 border-t border-line px-6 pt-4 pb-8 space-y-4 shadow-card">
           {navLinks.map((link) => {
             const isActive = pathname === link.href || (link.href !== '/' && pathname.startsWith(link.href));
             return (
               <Link
                 key={link.href}
                 href={link.href}
+                aria-current={isActive ? 'page' : undefined}
                 onClick={() => setMobileMenuOpen(false)}
                 className={`block py-2 text-sm font-bold flex items-center gap-2 ${
                   isActive ? 'text-brand' : 'text-text hover:text-brand'
@@ -144,7 +157,8 @@ export const Header = () => {
               <span>Falar no WhatsApp</span>
             </a>
           </div>
-        </div>
+          <SelectionLink />
+        </nav>
       )}
     </header>
   );

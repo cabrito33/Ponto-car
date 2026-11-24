@@ -135,6 +135,7 @@ export const Footer = () => {
                 </a>
               </div>
 
+              <div><a className="underline break-all" href={`mailto:${siteConfig.contact.email}`}>{siteConfig.contact.email}</a></div>
               <div>
                 <span className="text-text-muted/70 block text-[11px] mb-0.5">Localização:</span>
                 <p className="text-text flex items-center gap-1.5">

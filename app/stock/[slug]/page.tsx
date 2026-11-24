@@ -1,3 +1,4 @@
+import { pageMetadata } from '@/lib/seo';
 import { notFound } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -18,7 +19,7 @@ import { CarCard } from '@/components/cars/CarCard';
 import { PageHeader } from '@/components/layout/PageHeader';
 
 interface Props {
-  params: { slug: string };
+  params: Promise<{ slug: string }>;
 }
 
 export async function generateStaticParams() {
@@ -28,27 +29,26 @@ export async function generateStaticParams() {
 }
 
 export async function generateMetadata({ params }: Props) {
-  const car = MOCK_CARS.find((c) => c.slug === params.slug);
+  const { slug } = await params;
+  const car = MOCK_CARS.find((c) => c.slug === slug);
   if (!car) {
     return {
       title: 'Viatura não encontrada',
     };
   }
-  return {
-    title: `${car.marca} ${car.modelo} ${car.versao || ''}`,
-    description: `Comprar ${car.marca} ${car.modelo} (${car.ano}) no stand Ponto Car em Amadora. Preço: ${formatPrice(car.preco)}. Garantia até 36 meses.`,
-  };
+  return pageMetadata(`${car.marca} ${car.modelo} — demonstração`, `/stock/${car.slug}`, 'Ficha ilustrativa: viatura, preço, fotografia e características de demonstração. Não constitui uma oferta comercial.');
 }
 
-export default function CarDetailPage({ params }: Props) {
-  const car = MOCK_CARS.find((c) => c.slug === params.slug);
+export default async function CarDetailPage({ params }: Props) {
+  const { slug } = await params;
+  const car = MOCK_CARS.find((c) => c.slug === slug);
 
   if (!car) {
     notFound();
   }
 
   const similarCars = MOCK_CARS.filter(
-    (c) => c.id !== car.id && (c.marca === car.marca || c.segmento === car.segmento)
+    (c) => c.estado === 'Disponível' && c.id !== car.id && (c.marca === car.marca || c.segmento === car.segmento)
   ).slice(0, 3);
 
   return (
@@ -56,7 +56,7 @@ export default function CarDetailPage({ params }: Props) {
       {/* 1. Page Header Compacto em --bg-1 */}
       <PageHeader
         title={`${car.marca} ${car.modelo}`}
-        badge={`${siteConfig.warranty} incluída`}
+        badge="Viatura de demonstração"
         breadcrumbs={[
           { label: 'Stock', href: '/stock' },
           { label: `${car.marca} ${car.modelo}` },
@@ -65,7 +65,7 @@ export default function CarDetailPage({ params }: Props) {
         actions={
           <div className="text-right">
             <span className="text-xs text-text-muted block mb-0.5 text-[10px] uppercase tracking-wider">
-              Preço Chave-na-Mão:
+              Preço ilustrativo:
             </span>
             <span className="font-display font-black text-3xl sm:text-4xl text-text tabular-nums tracking-tight whitespace-nowrap">
               {formatPrice(car.preco)}
@@ -93,10 +93,10 @@ export default function CarDetailPage({ params }: Props) {
                 className="object-cover object-center scale-[1.08]"
               />
 
-              {car.estado === 'Reservado' && (
+              {car.estado !== 'Disponível' && (
                 <div className="absolute top-4 left-4 z-10">
                   <span className="px-3.5 py-1.5 bg-silver-dark/95 text-white text-xs font-bold uppercase tracking-wider rounded-full backdrop-blur-sm shadow-sm">
-                    Viatura Reservada
+                    {car.estado}
                   </span>
                 </div>
               )}
@@ -181,7 +181,7 @@ export default function CarDetailPage({ params }: Props) {
                 <span className="flex items-center gap-1.5">
                   <ShieldCheck className="w-4 h-4 text-brand" />
                   <span>Garantia Stand:</span>
-                  <strong className="text-text">{siteConfig.warranty}</strong>
+                  <strong className="text-text">{car.garantiaMeses} meses (exemplo)</strong>
                 </span>
               </div>
             </div>
@@ -217,8 +217,8 @@ export default function CarDetailPage({ params }: Props) {
               {/* CTAs */}
               <div className="space-y-3">
                 <a
-                  href={`https://wa.me/351912339030?text=${encodeURIComponent(
-                    `Olá! Gostaria de mais informações sobre o ${car.marca} ${car.modelo} (${car.versao || ''}, ${car.ano}) por ${formatPrice(car.preco)}.`
+                  href={`${siteConfig.whatsapp.url}?text=${encodeURIComponent(
+                    `Olá! Vi um exemplo de demonstração no site e gostaria de confirmar se existe uma viatura semelhante ao ${car.marca} ${car.modelo} (${car.versao || ''}, ${car.ano}) por ${formatPrice(car.preco)}.`
                   )}`}
                   target="_blank"
                   rel="noopener noreferrer"
