@@ -21,6 +21,7 @@ export interface Car {
   segmento: string;
   estado: 'Disponível' | 'Reservado' | 'Vendido';
   ivaDedutivel: boolean;
+  historicoManutencao?: string;
   livroRevisoes: boolean;
   garantiaMeses?: number;
   destaque?: boolean;

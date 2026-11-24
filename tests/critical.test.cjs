@@ -126,3 +126,13 @@ test('Supabase configuration accepts public keys and local HTTP only on loopback
   assert.throws(() => supabaseConfig('https://example.test','private'));
   assert.throws(() => supabaseConfig('https://example.test',''));
 });
+
+test('Next rejects a non-publishable credential before compilation without echoing it', () => {
+  const fixture = 'invalid-build-credential-for-test';
+  const run = require('node:child_process').spawnSync(process.execPath, ['-e', "require('./next.config.js')"], {
+    encoding:'utf8', env: { ...process.env, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:fixture },
+  });
+  assert.notEqual(run.status,0);
+  assert.match(run.stderr,/exige uma publishable key/);
+  assert.ok(!run.stderr.includes(fixture));
+});

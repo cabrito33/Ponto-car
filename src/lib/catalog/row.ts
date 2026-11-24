@@ -21,6 +21,7 @@ export function fromRow(row: CatalogRow): Car {
     estado: catalogValue(row.estado, ['Disponível','Reservado','Vendido'] as const),
     cor: row.cor, portas: row.portas,
     lugares: row.lugares, segmento: row.segmento, descricao: row.descricao, ivaDedutivel: row.iva_dedutivel,
+    historicoManutencao: row.historico_manutencao ?? undefined,
     livroRevisoes: row.livro_revisoes, garantiaMeses: row.garantia_meses ?? undefined, destaque: row.destaque,
     dataEntrada: row.created_at, imagens: images.map(i => '/media/vehicles/' + i.object_path),
     imagemAlt: images[0]?.alt, equipamento: row.vehicle_features.map(f => f.features.name).sort(),

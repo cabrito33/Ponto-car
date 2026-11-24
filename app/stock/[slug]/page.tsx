@@ -169,6 +169,7 @@ export default async function CarDetailPage({ params }: Props) {
                 Sobre esta Viatura
               </h2>
               <p className="text-text-muted leading-relaxed text-sm">{car.descricao}</p>
+              {car.historicoManutencao && <p className="mt-3 text-text-muted text-sm"><strong>Histórico de manutenção</strong> · {car.historicoManutencao}</p>}
               <div className="mt-6 flex flex-wrap gap-4 pt-6 border-t border-line text-xs text-text-muted font-semibold">
                 <span className="flex items-center gap-1.5">
                   <Check className="w-4 h-4 text-brand" />

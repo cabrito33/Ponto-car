@@ -40,3 +40,22 @@ A CI revelou uma dependência de rede na compilação de `next/font/google`. Os 
 A homepage e o catálogo carregam a lista pública de disponíveis em lotes de 100 para as contagens, filtros e pesquisa imediata no navegador. A seleção carrega os registos publicados para resolver os favoritos sem transmitir as escolhas. O volume transferido cresce com o inventário. Medir o número de registos e o tamanho das respostas antes da abertura comercial. Para inventários grandes, mover facetas, ordenação e paginação para consultas no servidor.
 
 A exploração comercial exige aprovação e configuração de um projeto dedicado, revisão de conteúdo e privacidade, validação das fotografias e ensaio da Preview com as variáveis definitivas. A gestão visual, a normalização de uploads e a limpeza automática de órfãos ficam para uma fase posterior.
+
+## Resultados obtidos em 24 de novembro de 2026
+
+| Verificação | Resultado |
+|---|---|
+| Instalação, ESLint, Next typegen e TypeScript | Concluídos em Node 24 |
+| Testes unitários | 10 passaram, incluindo a rejeição de credenciais inadequadas antes da compilação |
+| Build e smoke HTTP em demonstração, sem Supabase | Build concluída. Duas suites passaram, cobrindo as 12 fichas, links, imagens, 404, metadata e indexação |
+| Chromium 159 | 13 testes passaram. Cobertura a 320, 390, 768 e 1440 px, encomenda e simulação, pesquisa e navegação com favoritos/comparação |
+| Auditorias npm completas e de produção | Zero vulnerabilidades reportadas nas duas |
+| PostgreSQL e Auth | CI aplicou a migration a uma base vazia, gerou os tipos e executou o advisor de segurança sem avisos de nível warn/error |
+| API, Storage e build de produção contra o Supabase local do runner | Cinco cenários passaram, incluindo os três perfis, negação de autopromoção, isolamento de rascunhos, imagem retirada após arquivo, login/logout, revogação e indisponibilidade da API |
+| Configuração alojada com stock comercial | Pendente da autorização de um ambiente dedicado |
+
+Os checks associados a cada commit na PR registam as repetições posteriores. [Execução de integração](https://github.com/cabrito33/Ponto-car/actions/runs/45471359451)
+
+As capturas de homepage, catálogo, ficha BMW e simulador foram comparadas com as da Fase 1 nos quatro tamanhos. A inspeção do catálogo a 390 e 768 px mostrou o mesmo alinhamento de capa e filtros e diferenças no fundo do cabeçalho. A validação de navegador foi feita em Chromium.
+
+A verificação dos ficheiros versionados procurou padrões de chaves privadas, tokens JWT, chaves secretas Supabase e tokens GitHub. Não encontrou correspondências. A aplicação também rejeita chaves públicas mal configuradas antes de as incorporar na build.

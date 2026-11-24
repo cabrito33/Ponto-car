@@ -10,7 +10,7 @@ import { fromRow } from './row';
 export const demoMode = (process.env.CATALOG_MODE ?? 'demo') === 'demo';
 type Scope = 'available' | 'all' | 'slug';
 type CatalogResult = { ok: true; cars: Car[] } | { ok: false };
-const fields = 'id,slug,marca,modelo,versao,ano,mes,km,preco,preco_anterior,potencia,cilindrada,emissoes,combustivel,caixa,estado,cor,portas,lugares,segmento,descricao,iva_dedutivel,livro_revisoes,garantia_meses,destaque,created_at,vehicle_images(id,object_path,alt,position,is_primary),vehicle_features(features(name))';
+const fields = 'id,slug,marca,modelo,versao,ano,mes,km,preco,preco_anterior,potencia,cilindrada,emissoes,combustivel,caixa,estado,cor,portas,lugares,segmento,descricao,iva_dedutivel,livro_revisoes,historico_manutencao,garantia_meses,destaque,created_at,vehicle_images(id,object_path,alt,position,is_primary),vehicle_features(features(name))';
 
 function publishedQuery(client: ReturnType<typeof publicClient>) {
   return client.from('vehicles').select(fields).eq('publication', 'published');

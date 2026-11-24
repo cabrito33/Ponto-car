@@ -51,7 +51,7 @@ test('fresh local stack: migrations, Data API, Storage, SSR catalogue and staff 
   }
   const admin = users.admin.client, staff = users.staff.client;
   const row = { id:randomUUID(), slug:'qa-' + randomUUID(), marca:'QA', modelo:'Fixture', ano:2000, mes:1,
-    km:0, preco:0, cor:'QA', segmento:'QA', portas:2, lugares:2, combustivel:'Gasolina', caixa:'Manual' };
+    km:0, preco:0, historico_manutencao:'Resumo técnico QA', cor:'QA', segmento:'QA', portas:2, lugares:2, combustivel:'Gasolina', caixa:'Manual' };
   const archived = { ...row, id:randomUUID(), slug:'qa-' + randomUUID(), publication:'archived' };
 
   const appEnv = {...process.env, CATALOG_MODE:'supabase', NEXT_PUBLIC_SUPABASE_URL:api, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:key};
@@ -99,7 +99,9 @@ test('fresh local stack: migrations, Data API, Storage, SSR catalogue and staff 
     assert.deepEqual(ok(await visitor.from('features').select('id')),[feature]);
     const detail = await fetch(site + '/stock/' + row.slug);
     assert.equal(detail.status, 200, 'published detail');
-    assert.ok((await detail.text()).includes('QA Fixture'), 'published vehicle rendered');
+    const html = await detail.text();
+    assert.ok(html.includes('QA Fixture') && html.includes('Resumo técnico QA'), 'published vehicle and maintenance rendered');
+    assert.equal((await fetch(site + '/stock/' + archived.slug)).status,404,'archived slug');
   });
   await t.test('private draft bytes and explicit image publication',async () => {
     const id = randomUUID(), path = row.id + '/' + id + '.png';

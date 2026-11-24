@@ -38,6 +38,7 @@ create table public.vehicles (
   emissoes integer check (emissoes >= 0), cor text not null, segmento text not null,
   portas smallint not null check (portas > 0), lugares smallint not null check (lugares > 0),
   iva_dedutivel boolean not null default false, livro_revisoes boolean not null default false,
+  historico_manutencao text check (btrim(historico_manutencao) <> ''),
   garantia_meses smallint check (garantia_meses >= 0), descricao text not null default '',
   estado text not null default 'Disponível' check (estado in ('Disponível','Reservado','Vendido')),
   publication text not null default 'draft' check (publication in ('draft','published','archived')),
