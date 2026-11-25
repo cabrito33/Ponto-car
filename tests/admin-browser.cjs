@@ -63,21 +63,14 @@ module.exports = async function adminBrowser(site, account, admin, staff) {
     );
     const save = async () => {
       const previous = await page.locator("[name=revision]").inputValue();
-      await page.getByRole("button", { name: "Guardar alterações" }).click();
-      await page.waitForFunction((old) => {
-        const revision = document.querySelector("[name=revision]");
-        return (
-          (revision && revision.value !== old) ||
-          document.querySelector('[role="alert"]')?.textContent
-        );
-      }, previous);
-      assert.equal(
-        await page
-          .locator('[role="alert"]')
-          .allTextContents()
-          .then((v) => v.join("")),
-        "",
-      );
+      const requested = await page.locator("[name=publication]").inputValue();
+      await Promise.all([
+        page.waitForEvent("load"),
+        page.getByRole("button", {name:"Guardar alterações"}).click(),
+      ]);
+      await page.getByRole("status").filter({hasText:"Alterações guardadas"}).waitFor();
+      assert.notEqual(await page.locator("[name=revision]").inputValue(),previous);
+      assert.equal(await page.locator("[name=publication]").inputValue(),requested);
     };
     await page.locator("[name=preco]").fill("13500");
     await page.locator("[name=publication]").selectOption("published");
