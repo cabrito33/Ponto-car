@@ -23,7 +23,7 @@ A migration `20261125165448_admin.sql` acrescenta a RPC invoker `save_vehicle`, 
 
 As operações usam o cliente da sessão SSR. Cada página de dados, a ação de gravação e a rota de imagens verificam a sessão e o perfil. As Server Actions de Next usam POST e a verificação de origem do framework. O logout usa POST de mesma origem, apaga a sessão no servidor e redireciona para o login com HTTP 303. Os destinos de redirecionamento são internos. O trigger de auditoria tem função privada, search_path fixo e acesso de escrita reservado à base.
 
-A criação começa em rascunho. É possível retirar uma publicação ou arquivá-la. Restaurar exige voltar a rascunho antes de publicar. Os estados comerciais são independentes. Apenas disponível e publicado aparece nas listas públicas. O catálogo consulta a base por pedido. A gravação invalida a navegação em cache.
+A criação começa em rascunho. É possível retirar uma publicação ou arquivá-la. Restaurar exige voltar a rascunho antes de publicar. Os estados comerciais são independentes. Apenas disponível e publicado aparece nas listas públicas. O catálogo consulta a base por pedido. Depois de guardar, o navegador abre a ficha numa nova navegação e recebe a revisão persistida.
 
 ## Operação e lançamento
 

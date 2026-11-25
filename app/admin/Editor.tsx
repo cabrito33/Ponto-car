@@ -1,5 +1,5 @@
 "use client";
-import { startTransition, useActionState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { save } from "./save";
 import {
   groups,
@@ -22,11 +22,17 @@ export function Editor({
   features: string[];
   selected: string[];
 }) {
-  const [error, action, pending] = useActionState(save, "");
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+  const saving = useRef(false);
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
   return (
     <form
-      onSubmit={(e) => {
+      method="post"
+      onSubmit={async (e) => {
         e.preventDefault();
+        if (saving.current) return;
         const el = e.currentTarget.elements.namedItem(
           "publication",
         ) as HTMLSelectElement | null;
@@ -44,7 +50,22 @@ export function Editor({
         )
           return;
         const form = new FormData(e.currentTarget);
-        startTransition(() => action(form));
+        saving.current = true;
+        setPending(true);
+        try {
+          const result = await save(form);
+          if (result.id) {
+            window.location.assign(
+              "/admin/viaturas/" + result.id + "/editar?guardado=1",
+            );
+            return;
+          }
+          setError(result.error || "Não foi possível guardar.");
+        } catch {
+          setError("Não foi possível guardar. Verifique a ligação.");
+        }
+        saving.current = false;
+        setPending(false);
       }}
     >
       <input type="hidden" name="id" value={id} />
@@ -143,7 +164,7 @@ export function Editor({
           {error}
         </p>
       )}
-      <button type="submit" disabled={pending}>
+      <button type="submit" disabled={pending || !ready}>
         {pending
           ? "A guardar…"
           : vehicle
