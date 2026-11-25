@@ -36,3 +36,11 @@ Aplicar a nova migration apenas depois de confirmar o projeto e rever o plano no
 O job `verify` instala, verifica tipos, lint, testes unitários, build, smoke e auditorias. O job `database` aplica as migrations em PostgreSQL descartável, compara os tipos gerados e usa Auth e Storage reais. O ensaio Playwright usa uma identidade efémera, verifica o ciclo do anúncio, concorrência, navegação, overflow e consola e produz o artefacto `admin-capturas`. A aplicação mantém as dependências da Fase 2. Playwright 1.65.1 é instalado exclusivamente no runner de testes. A PR regista os resultados e a ligação à execução do commit revisto.
 
 [Manual para o proprietário](manual-administracao.md)
+
+## Resultados observados
+
+Em 25 de novembro de 2026, passaram a instalação determinística, ESLint, geração de rotas, TypeScript, 11 testes unitários, a build em demonstração e dois smoke tests HTTP. As duas auditorias npm reportaram zero vulnerabilidades.
+
+Os jobs verify e database passaram com PostgreSQL, Auth, Storage e Next em modo de produção. Em Chromium, o administrador criou um rascunho, alterou preço, publicou, marcou como vendido, arquivou e restaurou. Uma gravação com revisão antiga falhou. A auditoria registou o preço anterior e o novo e recusou escrita pelo cliente. O logout terminou no login e a rota protegida recusou novo acesso. Foram capturadas quatro páginas em quatro larguras. [Execução verificada](https://github.com/cabrito33/Ponto-car/actions/runs/45660786877)
+
+Capturas desta execução com dados exclusivamente técnicos. [Resumo em desktop](qa-fase-3/1440-resumo.png) · [Inventário em telemóvel](qa-fase-3/390-inventario.png). Os artefactos de cada execução incluem as capturas da respetiva versão.
