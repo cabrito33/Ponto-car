@@ -136,3 +136,16 @@ test('Next rejects a non-publishable credential before compilation without echoi
   assert.match(run.stderr,/exige uma publishable key/);
   assert.ok(!run.stderr.includes(fixture));
 });
+
+test('administrative forms validate identifiers, publication, money, technical limits and equipment', () => {
+  const {parseVehicle} = require('../src/lib/vehicle-form.ts');
+  const form = new FormData();
+  const base = {id:'28ca8a93-8826-473e-92c2-45ba5ec4be21',revision:'',marca:'Ensaio',modelo:'Técnico',
+    ano:'2000',mes:'12',km:'0',preco:'12.34',cor:'Cinza',segmento:'QA',portas:'2',lugares:'2',combustivel:'Gasolina',caixa:'Manual',estado:'Disponível'};
+  for(const [key,value] of Object.entries(base)) form.set(key,value);
+  assert.equal(parseVehicle(form).fields.preco,12.34);
+  assert.equal(parseVehicle(form).fields.publication,'draft');
+  for(const [key,value] of Object.entries({id:'errado',revision:'inválido',publication:'published',preco:'1.234',mes:'13',km:'-1',estado:'invalid',equipment:'x'.repeat(101)})){
+    form.set(key,value);assert.throws(()=>parseVehicle(form));form.delete(key);if(key in base)form.set(key,base[key]);
+  }
+});

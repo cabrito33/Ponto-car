@@ -15,11 +15,12 @@ async function postForm(path, fields, jar) {
   const response = await fetch(site + path, options);
   const html = await response.text();
   const action = html.match(/name="(\$ACTION_ID_[a-f0-9]+)"/)?.[1];
-  assert.ok(action, 'server action rendered on ' + path);
+  const logoutForm = path === '/admin' && html.includes('action="/admin/logout"');
+  assert.ok(action || logoutForm, 'form rendered on ' + path);
   const body = new FormData();
-  body.set(action, '');
+  if (action) body.set(action, '');
   for (const [k,v] of Object.entries(fields)) body.set(k,v);
-  const next = await fetch(site + path, { ...options, method: 'POST', body, headers: { ...options.headers, origin: site } });
+  const next = await fetch(site + (logoutForm ? '/admin/logout' : path), { ...options, method: 'POST', body, headers: { ...options.headers, origin: site } });
   for (const cookie of next.headers.getSetCookie()) {
     const [name, ...value] = cookie.split(';')[0].split('=');
     if (value.join('=')) jar.set(name, value.join('=')); else jar.delete(name);
@@ -82,7 +83,9 @@ test('fresh local stack: migrations, Data API, Storage, SSR catalogue and staff 
       assert.ok((await client.from('staff_profiles').update({role:'admin'}).eq('id',users.staff.id)).error);
     }
     for (const client of [visitor, staff]) assert.ok((await client.from('vehicles').insert(row)).error);
-    ok(await admin.from('vehicles').insert([row,archived],{defaultToNull:false}));
+    assert.ok((await admin.from('vehicles').insert(archived)).error);
+    ok(await admin.from('vehicles').insert([row,{...archived,publication:'draft'}],{defaultToNull:false}));
+    ok(await admin.from('vehicles').update({publication:'archived'}).eq('id',archived.id));
     assert.ok((await admin.from('vehicles').update({km:-1}).eq('id',row.id)).error);
     for (const client of [visitor, staff]) assert.equal(ok(await client.from('vehicles').select('id')).length,0);
     ok(await admin.from('vehicles').update({publication:'published'}).eq('id',row.id));

@@ -48,3 +48,13 @@ begin
 end $$;
 revoke all on function public.inventory_totals(),public.save_vehicle(uuid,text,jsonb,text[]) from public,anon,authenticated;
 grant execute on function public.inventory_totals(),public.save_vehicle(uuid,text,jsonb,text[]) to authenticated;
+
+-- Also enforce the workflow for authorized direct Data API writes.
+create function private.validate_publication() returns trigger language plpgsql set search_path='' as $$
+begin
+ if tg_op='INSERT' and new.publication <> 'draft' then raise exception 'create draft first'; end if;
+ if tg_op='UPDATE' and old.publication='archived' and new.publication='published' then raise exception 'restore first'; end if;
+ return new;
+end $$;
+revoke all on function private.validate_publication() from public,anon,authenticated;
+create trigger validate_publication before insert or update on public.vehicles for each row execute function private.validate_publication();
