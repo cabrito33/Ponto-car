@@ -100,7 +100,7 @@ export function Editor({
       <fieldset>
         <legend>Equipamento</legend>
         <div className="admin-grid">
-          {features.map((f) => (
+          {[...new Set([...selected, ...features])].map((f) => (
             <label key={f}>
               <input
                 type="checkbox"

@@ -13,7 +13,7 @@ A base é o merge da Fase 2 em `77f8917`. O layout raiz mantém fontes e metadad
 
 ## Escrita e autorização
 
-A migration `20261125165448_admin.sql` acrescenta a RPC invoker `save_vehicle`, a agregação `inventory_totals`, a tabela `vehicle_activity` e triggers. A RPC grava viatura e equipamento na mesma transação. Na edição bloqueia a linha e compara a revisão apresentada com `updated_at`. A chave primária impede duplicação ao repetir a criação. O slug é criado uma vez. O preço, publicação e restantes alterações da linha ficam documentados pelo trigger também numa escrita direta por PostgREST. Os snapshots contêm apenas colunas da viatura. O histórico não contém credenciais Auth nem um histórico independente de fotografias.
+A migration `20261125165448_admin.sql` acrescenta a RPC invoker `save_vehicle`, a agregação `inventory_totals`, a tabela `vehicle_activity` e triggers. A RPC grava viatura e equipamento na mesma transação. Na edição bloqueia a linha e compara a revisão apresentada com `updated_at`. A chave primária impede duplicação ao repetir a criação. O slug é criado uma vez. O preço, publicação e restantes alterações da linha ficam documentados pelo trigger também numa escrita direta por PostgREST. Os snapshots contêm apenas colunas da viatura. A alteração de uma associação de equipamento também cria um evento e atualiza a revisão da viatura. O histórico não contém credenciais Auth nem um histórico independente de fotografias.
 
 | Identidade | Catálogo público | Painel e fotografias privadas | Histórico |
 |---|---|---|---|
@@ -21,7 +21,7 @@ A migration `20261125165448_admin.sql` acrescenta a RPC invoker `save_vehicle`, 
 | Administrador ativo | Publicações | Gestão do inventário com RLS | Consulta |
 | Operador da base | Acesso operacional | Configuração e atribuição de funções | Administração da base |
 
-As operações usam o cliente da sessão SSR. Cada página de dados, a ação de gravação e a rota de imagens verificam a sessão e o perfil. As Server Actions de Next usam POST e a verificação de origem do framework. Os destinos de redirecionamento são internos. O trigger de auditoria tem função privada, search_path fixo e acesso de escrita reservado à base.
+As operações usam o cliente da sessão SSR. Cada página de dados, a ação de gravação e a rota de imagens verificam a sessão e o perfil. As Server Actions de Next usam POST e a verificação de origem do framework. O logout usa POST de mesma origem, apaga a sessão no servidor e redireciona para o login com HTTP 303. Os destinos de redirecionamento são internos. O trigger de auditoria tem função privada, search_path fixo e acesso de escrita reservado à base.
 
 A criação começa em rascunho. É possível retirar uma publicação ou arquivá-la. Restaurar exige voltar a rascunho antes de publicar. Os estados comerciais são independentes. Apenas disponível e publicado aparece nas listas públicas. O catálogo consulta a base por pedido. A gravação invalida a navegação em cache.
 

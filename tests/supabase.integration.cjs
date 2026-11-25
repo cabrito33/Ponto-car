@@ -57,6 +57,13 @@ test('fresh local stack: migrations, Data API, Storage, SSR catalogue and staff 
 
   const appEnv = {...process.env, CATALOG_MODE:'supabase', NEXT_PUBLIC_SUPABASE_URL:api, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:key};
   execFileSync(process.execPath, ['node_modules/next/dist/bin/next','build'], {env:appEnv,stdio:'inherit'});
+  const fs = require('node:fs');
+  const secrets = [status.SECRET_KEY,status.SERVICE_ROLE_KEY].filter(Boolean);
+  assert.ok(secrets.length);
+  for(const file of fs.readdirSync('.next/static',{recursive:true}).filter(p=>p.endsWith('.js'))) {
+    const bundle = fs.readFileSync('.next/static/'+file,'utf8');
+    assert.ok(!secrets.some(key=>bundle.includes(key)),'privileged credential in public bundle');
+  }
   const app = spawn(process.execPath, ['node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','-p','3111'], {
     env:appEnv,
     stdio:'ignore', detached:true,
@@ -114,6 +121,15 @@ test('fresh local stack: migrations, Data API, Storage, SSR catalogue and staff 
     for (const bucket of ['vehicle-drafts','vehicle-published']) assert.ok((await visitor.storage.from(bucket).download(path)).error);
     ok(await admin.from('vehicle_images').insert({id,vehicle_id:row.id,object_path:path,alt:'QA'}));
     assert.deepEqual(ok(await visitor.from('vehicle_images').select('id')),[]);
+    const jar = new Map();
+    assert.equal(await postForm('/admin/login',{email:users.admin.email,password:users.admin.password},jar),'/admin');
+    const cookie = [...jar].map(([k,v])=>k+'='+v).join('; ');
+    const image = await fetch(site+'/admin/fotos/'+id,{headers:{cookie}});
+    assert.equal(image.status,200);
+    assert.match(image.headers.get('cache-control'),/no-store/);
+    assert.deepEqual(Buffer.from(await image.arrayBuffer()),bytes);
+    assert.equal((await fetch(site+'/admin/fotos/'+id,{redirect:'manual'})).status,307);
+    assert.equal((await fetch(site+'/admin/logout',{method:'POST',headers:{cookie,origin:'https://example.invalid'}})).status,403);
     ok(await admin.from('vehicle_images').update({bucket:'vehicle-published'}).eq('id',id));
     assert.deepEqual(ok(await visitor.from('vehicle_images').select('id')),[{id}]);
     for (const client of [visitor,staff]) assert.ok((await client.storage.from('vehicle-published').createSignedUrl(path,60)).error);

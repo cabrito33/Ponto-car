@@ -142,3 +142,15 @@
     display: inline;
   }
 }
+
+.admin-shell .admin-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0;
+}
+.admin-shell .admin-crumbs a {
+  padding: 0;
+  text-decoration: underline;
+}

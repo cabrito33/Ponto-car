@@ -1,3 +1,4 @@
+import { Breadcrumbs } from '../Breadcrumbs';
 import Link from "next/link";
 import { CarFront, LayoutDashboard, History, LogOut } from "lucide-react";
 import { requireAdmin } from "@/lib/supabase/admin";
@@ -41,9 +42,7 @@ export default async function Panel({
         </form>
       </aside>
       <div id="trabalho" tabIndex={-1}>
-        <header>
-          <Link href="/admin">Ponto Car</Link> / Administração
-        </header>
+        <Breadcrumbs />
         {children}
       </div>
     </div>

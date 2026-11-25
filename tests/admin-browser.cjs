@@ -108,6 +108,15 @@ module.exports = async function adminBrowser(site, account, admin, staff) {
           .insert({ vehicle_id: id, operation: "UPDATE" })
       ).error,
     );
+    const featureAudit = await admin
+      .from("vehicle_activity")
+      .select("following")
+      .eq("vehicle_id", id);
+    assert.ok(featureAudit.data.some((a) => a.following?.equipamento));
+    await page.goto(site + "/admin/viaturas?q=Ensaio&publication=draft");
+    assert.equal(await page.locator("article").count(), 1);
+    await page.goto(site + "/admin/viaturas?q=Ensaio&publication=published");
+    assert.equal(await page.locator("article").count(), 0);
     fs.mkdirSync("admin-capturas", { recursive: true });
     for (const width of [320, 390, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 });
@@ -127,6 +136,28 @@ module.exports = async function adminBrowser(site, account, admin, staff) {
               document.documentElement.scrollWidth <= innerWidth,
           ),
         );
+        const contrast = await page.locator("h1").evaluate((el) => {
+          const luminance = (rgb) =>
+            rgb
+              .match(/\d+/g)
+              .slice(0, 3)
+              .map(Number)
+              .map((v) => v / 255)
+              .map((v) =>
+                v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4,
+              )
+              .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+          return (
+            (luminance(getComputedStyle(el).color) + 0.05) /
+            (luminance(
+              getComputedStyle(document.querySelector(".admin-area"))
+                .backgroundColor,
+            ) +
+              0.05)
+          );
+        });
+        assert.ok(contrast >= 4.5, "contraste do título");
+        await page.locator("h1").click();
         await page.screenshot({
           path: "admin-capturas/" + width + "-" + label + ".png",
         });
