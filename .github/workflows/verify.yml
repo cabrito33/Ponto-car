@@ -90,10 +90,10 @@ jobs:
       - name: Generate database types
         run: |
           npx --yes supabase@3.4.0 gen types typescript --schema public | sed 's/[[:blank:]]*$//' > database.types.ts
-          diff -q database.types.ts src/lib/supabase/database.types.ts
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: database-types
           path: database.types.ts
           retention-days: 3
+      - run: diff -q database.types.ts src/lib/supabase/database.types.ts
       - run: node --test tests/supabase.integration.cjs
