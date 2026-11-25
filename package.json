@@ -6,11 +6,13 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint app components src --max-warnings=0",
+    "lint": "eslint app components src middleware.ts --max-warnings=0",
     "test": "node --test tests/critical.test.cjs",
     "test:smoke": "node --test tests/smoke.test.cjs"
   },
   "dependencies": {
+    "@supabase/ssr": "0.12.7",
+    "@supabase/supabase-js": "2.119.2",
     "autoprefixer": "10.4.16",
     "framer-motion": "12.43.0",
     "lucide-react": "0.511.0",
@@ -19,6 +21,7 @@
     "postcss": "8.5.33",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "server-only": "0.0.1",
     "sharp": "0.35.5",
     "tailwindcss": "3.4.1"
   },

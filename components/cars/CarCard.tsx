@@ -25,14 +25,16 @@ export interface CarCardProps {
     garantiaMeses?: number;
     estado?: string;
     ivaDedutivel?: boolean;
+    imagemAlt?: string;
     imagens: string[];
     destaque?: boolean;
     dataEntrada?: string;
   };
+  demo: boolean;
   compact?: boolean;
 }
 
-export function CarCard({ car }: CarCardProps) {
+export function CarCard({ car, demo }: CarCardProps) {
   const { favorites, comparison, toggleFavorite, toggleComparison } = useCarSelection();
   const favorite = favorites.includes(car.id);
   const comparing = comparison.includes(car.id);
@@ -54,7 +56,7 @@ export function CarCard({ car }: CarCardProps) {
     dataEntrada,
   } = car;
 
-  const totalPhotos = imagens && imagens.length > 0 ? imagens.length : 1;
+  const totalPhotos = imagens.length;
 
   // Calculado por dataEntrada <= 14 dias
   const [isNewArrival, setIsNewArrival] = useState(false);
@@ -82,8 +84,9 @@ export function CarCard({ car }: CarCardProps) {
             }}
           >
             <Image
-              src={imagens[0] || '/placeholders/opel-astra.jpg'}
-              alt={`${marca} ${modelo} ${versao || ''}`}
+              unoptimized={!demo}
+              src={imagens[0] || '/logo-dark.svg'}
+              alt={car.imagemAlt || `${marca} ${modelo} ${versao || ''}`}
               fill
               sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
               className="object-cover object-center scale-[1.08] group-hover:scale-115 transition-transform duration-500 ease-out"
@@ -162,7 +165,7 @@ export function CarCard({ car }: CarCardProps) {
 
         {/* Painel Inferior: fundo --bg-2 */}
         <div className="p-5 text-text">
-          <p className="text-xs text-text-muted mb-2">Viatura de demonstração</p>
+          {demo && <p className="text-xs text-text-muted mb-2">Viatura de demonstração</p>}
           {/* Marca em maiúsculas pequenas */}
           <span className="text-[11px] font-bold uppercase tracking-widest text-text-muted block mb-1">
             {marca}

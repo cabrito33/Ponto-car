@@ -196,3 +196,19 @@ for (const width of [320, 390, 768, 1440]) {
     results.checks.push({ type: 'finance', width, fullEntry: true, reducedPriceClamp: true, rangeBounds: true, allTerms: true, indicativeDisclosure: true });
   }));
 }
+
+test('catalog search, selection, comparison and detail survive client navigation', async () => session(390, async page => {
+  await open(page, '/stock');
+  await page.getByLabel('Modelo', {exact:true}).fill('C200');
+  const cards = page.locator('article');
+  await page.waitForFunction(() => document.querySelectorAll('article').length === 1);
+  await cards.getByRole('button',{name:/aos favoritos/}).click();
+  await cards.getByRole('button',{name:/^Comparar /}).click();
+  await page.getByLabel('Modelo', {exact:true}).fill('Astra');
+  await cards.getByRole('button',{name:/^Comparar Opel/}).click();
+  await cards.getByRole('link',{name:'Ver favoritos e comparação'}).click();
+  await page.getByRole('heading',{name:'Comparação (2/3)'}).waitFor();
+  await page.getByRole('heading',{name:'Favoritos (1)'}).waitFor();
+  await page.getByRole('table').getByRole('link',{name:/Opel/}).click();
+  await page.getByRole('heading',{level:1,name:'Opel Astra'}).waitFor();
+}));

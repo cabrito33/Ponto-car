@@ -11,7 +11,7 @@ export default function PolicyPage() {
       <div className="bg-bg-2 rounded-3xl shadow-card border border-line p-8 sm:p-10 space-y-6 text-text-muted text-sm leading-relaxed">
           <section className="space-y-3">
             <h2 className="font-display font-bold text-base text-text">Estado deste documento</h2>
-            <p>Informação sobre o protótipo, atualizada em 18 de novembro de 2026. Requer confirmação do proprietário e revisão jurídica antes da publicação comercial; não constitui declaração de conformidade.</p>
+            <p>Quando o acesso administrativo está ativo, o Supabase trata o email de acesso e a sessão. O perfil interno associa um nome, uma função e o estado de autorização ao identificador do funcionário. Os prazos de conservação e as condições do alojamento exigem validação do proprietário. Informação sobre o protótipo, atualizada em 24 de novembro de 2026. Requer confirmação do proprietário e revisão jurídica antes da publicação comercial; não constitui declaração de conformidade.</p>
           </section>
           <section className="space-y-3">
             <h2 className="font-display font-bold text-base text-text">1. Identificação e contacto</h2>

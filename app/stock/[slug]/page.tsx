@@ -13,7 +13,8 @@ import {
   MessageCircle,
 } from 'lucide-react';
 import { siteConfig } from '@/config/site-config';
-import { MOCK_CARS } from '@/lib/types';
+import { loadCatalog, similarCars as loadSimilar, demoMode } from '@/lib/catalog/server';
+import { CatalogUnavailable } from '@/components/cars/CatalogUnavailable';
 import { formatPrice, formatKm } from '@/lib/data';
 import { CarCard } from '@/components/cars/CarCard';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -22,41 +23,41 @@ interface Props {
   params: Promise<{ slug: string }>;
 }
 
-export async function generateStaticParams() {
-  return MOCK_CARS.map((car) => ({
-    slug: car.slug,
-  }));
-}
+// Slugs may be published or archived between builds.
+export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({ params }: Props) {
   const { slug } = await params;
-  const car = MOCK_CARS.find((c) => c.slug === slug);
+  const result = await loadCatalog('slug', slug);
+  if (!result.ok) return { title: 'Catálogo temporariamente indisponível' };
+  const car = result.cars[0];
   if (!car) {
     return {
       title: 'Viatura não encontrada',
     };
   }
+  if (!demoMode) return pageMetadata(car.marca + ' ' + car.modelo, '/stock/' + slug, car.descricao);
   return pageMetadata(`${car.marca} ${car.modelo} — demonstração`, `/stock/${car.slug}`, 'Ficha ilustrativa: viatura, preço, fotografia e características de demonstração. Não constitui uma oferta comercial.');
 }
 
 export default async function CarDetailPage({ params }: Props) {
   const { slug } = await params;
-  const car = MOCK_CARS.find((c) => c.slug === slug);
+  const result = await loadCatalog('slug', slug);
+  if (!result.ok) return <CatalogUnavailable />;
+  const car = result.cars[0];
 
   if (!car) {
     notFound();
   }
 
-  const similarCars = MOCK_CARS.filter(
-    (c) => c.estado === 'Disponível' && c.id !== car.id && (c.marca === car.marca || c.segmento === car.segmento)
-  ).slice(0, 3);
+  const similarCars = await loadSimilar(car);
 
   return (
     <div className="min-h-screen bg-bg-0 text-text flex flex-col">
       {/* 1. Page Header Compacto em --bg-1 */}
       <PageHeader
         title={`${car.marca} ${car.modelo}`}
-        badge="Viatura de demonstração"
+        badge={demoMode ? "Viatura de demonstração" : car.estado}
         breadcrumbs={[
           { label: 'Stock', href: '/stock' },
           { label: `${car.marca} ${car.modelo}` },
@@ -65,7 +66,7 @@ export default async function CarDetailPage({ params }: Props) {
         actions={
           <div className="text-right">
             <span className="text-xs text-text-muted block mb-0.5 text-[10px] uppercase tracking-wider">
-              Preço ilustrativo:
+              {demoMode ? 'Preço ilustrativo:' : 'Preço'}
             </span>
             <span className="font-display font-black text-3xl sm:text-4xl text-text tabular-nums tracking-tight whitespace-nowrap">
               {formatPrice(car.preco)}
@@ -85,8 +86,9 @@ export default async function CarDetailPage({ params }: Props) {
               <div className="corner-l-br"></div>
 
               <Image
-                src={car.imagens[0] || '/placeholders/opel-astra.jpg'}
-                alt={`${car.marca} ${car.modelo} - ${car.versao}`}
+                unoptimized={!demoMode}
+                src={car.imagens[0] || '/logo-dark.svg'}
+                alt={car.imagemAlt || `${car.marca} ${car.modelo} - ${car.versao}`}
                 fill
                 priority
                 sizes="(max-width: 1024px) 100vw, 66vw"
@@ -137,13 +139,13 @@ export default async function CarDetailPage({ params }: Props) {
                     <span>{car.caixa}</span>
                   </strong>
                 </div>
-                {car.potencia && (
+                {car.potencia != null && (
                   <div className="p-3.5 bg-bg-3 rounded-2xl border border-line">
                     <span className="text-[11px] text-text-muted uppercase tracking-wider block mb-1">Potência</span>
                     <strong className="text-text text-sm">{car.potencia} cv</strong>
                   </div>
                 )}
-                {car.cilindrada && (
+                {car.cilindrada != null && (
                   <div className="p-3.5 bg-bg-3 rounded-2xl border border-line">
                     <span className="text-[11px] text-text-muted uppercase tracking-wider block mb-1">Cilindrada</span>
                     <strong className="text-text text-sm">{car.cilindrada} cc</strong>
@@ -167,6 +169,7 @@ export default async function CarDetailPage({ params }: Props) {
                 Sobre esta Viatura
               </h2>
               <p className="text-text-muted leading-relaxed text-sm">{car.descricao}</p>
+              {car.historicoManutencao && <p className="mt-3 text-text-muted text-sm"><strong>Histórico de manutenção</strong> · {car.historicoManutencao}</p>}
               <div className="mt-6 flex flex-wrap gap-4 pt-6 border-t border-line text-xs text-text-muted font-semibold">
                 <span className="flex items-center gap-1.5">
                   <Check className="w-4 h-4 text-brand" />
@@ -181,7 +184,7 @@ export default async function CarDetailPage({ params }: Props) {
                 <span className="flex items-center gap-1.5">
                   <ShieldCheck className="w-4 h-4 text-brand" />
                   <span>Garantia Stand:</span>
-                  <strong className="text-text">{car.garantiaMeses} meses (exemplo)</strong>
+                  <strong className="text-text">{car.garantiaMeses == null ? 'A confirmar' : car.garantiaMeses + (demoMode ? ' meses (exemplo)' : ' meses')}</strong>
                 </span>
               </div>
             </div>
@@ -218,7 +221,7 @@ export default async function CarDetailPage({ params }: Props) {
               <div className="space-y-3">
                 <a
                   href={`${siteConfig.whatsapp.url}?text=${encodeURIComponent(
-                    `Olá! Vi um exemplo de demonstração no site e gostaria de confirmar se existe uma viatura semelhante ao ${car.marca} ${car.modelo} (${car.versao || ''}, ${car.ano}) por ${formatPrice(car.preco)}.`
+                    demoMode ? `Olá! Vi um exemplo de demonstração no site e gostaria de confirmar se existe uma viatura semelhante ao ${car.marca} ${car.modelo} (${car.versao || ''}, ${car.ano}) por ${formatPrice(car.preco)}.` : `Olá! Gostaria de saber mais sobre ${car.marca} ${car.modelo} (${car.slug}).`
                   )}`}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -253,7 +256,7 @@ export default async function CarDetailPage({ params }: Props) {
                   <strong className="text-text">Garantia:</strong> {siteConfig.warranty}
                 </p>
                 <p>
-                  <strong className="text-text">Retoma:</strong> Avaliamos o seu carro atual na hora
+                  <strong className="text-text">Retoma:</strong> Contacte o stand para pedir uma avaliação
                 </p>
               </div>
             </div>
@@ -275,7 +278,7 @@ export default async function CarDetailPage({ params }: Props) {
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {similarCars.map((sCar) => (
-                <CarCard key={sCar.id} car={sCar} />
+                <CarCard demo={demoMode} key={sCar.id} car={sCar} />
               ))}
             </div>
           </div>

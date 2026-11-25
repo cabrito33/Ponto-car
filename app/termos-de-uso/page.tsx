@@ -1,4 +1,4 @@
-import { pageMetadata } from '@/lib/seo';
+import { isDemoCatalog, pageMetadata } from '@/lib/seo';
 import React from 'react';
 import { siteConfig } from '@/config/site-config';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -11,7 +11,7 @@ export default function TermosDeUsoPage() {
       <PageHeader
         title="Termos de Uso"
         breadcrumbs={[{ label: 'Termos de Uso' }]}
-        subtitle="Protótipo de demonstração. Termos sujeitos a validação do proprietário e revisão jurídica."
+        subtitle="Termos sujeitos a validação do proprietário e revisão jurídica."
       />
 
       <div className="container mx-auto px-6 sm:px-8 py-[clamp(56px,8vh,96px)] flex-1 max-w-[1320px]">
@@ -25,7 +25,7 @@ export default function TermosDeUsoPage() {
             2. Informação sobre Viaturas e Preços
           </h2>
           <p>
-            O catálogo contém exemplos de demonstração: viaturas, preços, imagens, equipamentos e disponibilidade não representam stock real nem constituem ofertas comerciais. Confirme os dados com o proprietário antes de qualquer utilização comercial.
+            {isDemoCatalog ? "O catálogo contém exemplos de demonstração: viaturas, preços, imagens, equipamentos e disponibilidade não representam stock real nem constituem ofertas comerciais. Confirme os dados com o proprietário antes de qualquer utilização comercial." : "Confirme com o stand os dados da viatura e as condições aplicáveis."}
           </p>
 
           <h2 className="font-display font-bold text-base text-text pt-3 border-t border-line">

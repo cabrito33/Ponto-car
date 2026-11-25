@@ -10,11 +10,11 @@ export default function PolicyPage() {
       <div className="bg-bg-2 rounded-3xl shadow-card border border-line p-8 sm:p-10 space-y-6 text-text-muted text-sm leading-relaxed">
           <section className="space-y-3">
             <h2 className="font-display font-bold text-base text-text">Estado deste documento</h2>
-            <p>Descrição técnica do protótipo em 18 de novembro de 2026, sujeita a confirmação do proprietário e revisão jurídica. A configuração efetiva do alojamento deve ser inspecionada antes da publicação comercial.</p>
+            <p>Descrição técnica do protótipo em 24 de novembro de 2026, sujeita a confirmação do proprietário e revisão jurídica. A configuração efetiva do alojamento deve ser inspecionada antes da publicação comercial.</p>
           </section>
           <section className="space-y-3">
             <h2 className="font-display font-bold text-base text-text">1. Tecnologias utilizadas</h2>
-            <p>O código deste protótipo não define cookies nem utiliza localStorage ou sessionStorage. Não integra analytics, publicidade ou rastreadores. Os filtros de pesquisa são parâmetros do URL. Favoritos e comparação existem apenas na memória da página e desaparecem quando a recarrega ou fecha.</p>
+            <p>A consulta pública do catálogo dispensa cookies de sessão. Quando o acesso administrativo está ativo, o Supabase Auth utiliza cookies necessários para manter e renovar a sessão do funcionário. Não integra analytics, publicidade ou rastreadores. Os filtros de pesquisa são parâmetros do URL. Favoritos e comparação existem apenas na memória da página e desaparecem quando a recarrega ou fecha.</p>
           </section>
           <section className="space-y-3">
             <h2 className="font-display font-bold text-base text-text">2. Serviços externos</h2>

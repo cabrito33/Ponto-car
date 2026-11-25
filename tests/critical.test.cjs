@@ -10,34 +10,34 @@ require.extensions['.ts'] = (module, filename) => {
   });
   module._compile(result.outputText, filename);
 };
-const { MOCK_CARS } = require('../src/lib/types.ts');
+const { demoCars } = require('../src/lib/catalog/demo.ts');
 const { getCars, getSimilarCars, matchesModel, calculateMonthlyPayment } = require('../src/lib/data.ts');
 const { toggleSelection } = require('../src/lib/selection.ts');
 const { whatsappMessageUrl, validateContactForm } = require('../src/lib/contact.ts');
 const { resolveSiteUrl, canIndexSite } = require('../src/lib/seo.ts');
 
 test('available counts exclude reserved and sold cars, including pagination', async () => {
-  const fixture = { ...MOCK_CARS[0], id: 'test-sold', estado: 'Vendido' };
-  MOCK_CARS.push(fixture);
+  const fixture = { ...demoCars[0], id: 'test-sold', estado: 'Vendido' };
+  demoCars.push(fixture);
   try {
-    const all = await getCars();
+    const all = await getCars(demoCars);
     assert.equal(all.total, 11);
     assert.ok(all.cars.every(car => car.estado === 'Disponível'));
-    const page = await getCars({ page: 2, limit: 10 });
+    const page = await getCars(demoCars, { page: 2, limit: 10 });
     assert.equal(page.total, 11);
     assert.equal(page.cars.length, 1);
-    assert.equal((await getCars({ estado: 'Reservado' })).total, 1);
-    assert.equal((await getCars({ estado: 'Vendido' })).total, 1);
-    assert.ok((await getSimilarCars(MOCK_CARS[0], 50)).every(car => car.estado === 'Disponível'));
-  } finally { MOCK_CARS.pop(); }
+    assert.equal((await getCars(demoCars, { estado: 'Reservado' })).total, 1);
+    assert.equal((await getCars(demoCars, { estado: 'Vendido' })).total, 1);
+    assert.ok((await getSimilarCars(demoCars, demoCars[0], 50)).every(car => car.estado === 'Disponível'));
+  } finally { demoCars.pop(); }
 });
 
 test('model search includes versions, spaces, accents and case', async () => {
-  assert.ok(matchesModel(MOCK_CARS[2], 'C200'));
-  assert.ok(matchesModel(MOCK_CARS[2], ' c 200 '));
-  assert.ok(matchesModel(MOCK_CARS[0], 'DÝNAMIC'));
-  assert.equal((await getCars({ modelo: 'C200' })).total, 1);
-  assert.equal((await getCars({ modelo: 'not-a-model' })).total, 0);
+  assert.ok(matchesModel(demoCars[2], 'C200'));
+  assert.ok(matchesModel(demoCars[2], ' c 200 '));
+  assert.ok(matchesModel(demoCars[0], 'DÝNAMIC'));
+  assert.equal((await getCars(demoCars, { modelo: 'C200' })).total, 1);
+  assert.equal((await getCars(demoCars, { modelo: 'not-a-model' })).total, 0);
 });
 
 test('favorites toggle without duplicates or mutation; comparison caps at three and allows removal', () => {
@@ -99,4 +99,40 @@ test('canonical URL uses public config, Vercel deployment fallback and local-onl
     assert.throws(() => resolveSiteUrl({ NEXT_PUBLIC_SITE_URL: value }));
   }
   assert.equal(canIndexSite, false, 'demo catalog must never be indexed');
+});
+
+test('database adapter orders approved photos and preserves absent warranty, zero price and emissions', () => {
+  const { fromRow } = require('../src/lib/catalog/row.ts');
+  const row = { combustivel:'Elétrico', caixa:'Automática', estado:'Reservado', garantia_meses:null, preco:0, emissoes:0,
+    vehicle_images:[{id:'a',position:0,is_primary:false,object_path:'v/a.png',alt:'Lateral'},
+      {id:'b',position:3,is_primary:true,object_path:'v/b.png',alt:'Frente'}],vehicle_features:[{features:{name:'QA'}}] };
+  const car = fromRow(row);
+  assert.deepEqual(car.imagens,['/media/vehicles/v/b.png','/media/vehicles/v/a.png']);
+  assert.equal(car.imagemAlt,'Frente');
+  assert.equal(car.garantiaMeses,undefined);
+  assert.equal(car.emissoes,0);
+  assert.equal(car.preco,0);
+  assert.deepEqual(car.equipamento,['QA']);
+  assert.throws(() => fromRow({...row,estado:'inválido'}));
+});
+
+test('Supabase configuration accepts public keys and local HTTP only on loopback', () => {
+  const { supabaseConfig } = require('../src/lib/supabase/config.ts');
+  const key = 'sb_publishable_fixture';
+  assert.deepEqual(supabaseConfig('http://127.0.0.1:54321/',key),{url:'http://127.0.0.1:54321',key});
+  for (const url of ['http://example.test','https://example.test/#fragment','https://user@example.test','https://example.test/rest']) {
+    assert.throws(() => supabaseConfig(url,key));
+  }
+  assert.throws(() => supabaseConfig('https://example.test','private'));
+  assert.throws(() => supabaseConfig('https://example.test',''));
+});
+
+test('Next rejects a non-publishable credential before compilation without echoing it', () => {
+  const fixture = 'invalid-build-credential-for-test';
+  const run = require('node:child_process').spawnSync(process.execPath, ['-e', "require('./next.config.js')"], {
+    encoding:'utf8', env: { ...process.env, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:fixture },
+  });
+  assert.notEqual(run.status,0);
+  assert.match(run.stderr,/exige uma publishable key/);
+  assert.ok(!run.stderr.includes(fixture));
 });
