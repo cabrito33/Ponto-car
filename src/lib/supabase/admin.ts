@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation';
 import 'server-only';
 import { cookies } from 'next/headers';
 import { createServerClient } from '@supabase/ssr';
@@ -23,4 +24,14 @@ export async function isActiveAdmin(client: Awaited<ReturnType<typeof sessionCli
   if (error || !data.user) return false;
   const permission = await client.rpc('is_catalog_admin');
   return !permission.error && permission.data === true;
+}
+
+export async function requireAdmin() {
+  if (process.env.CATALOG_MODE === 'supabase') {
+    try {
+      const client = await sessionClient();
+      if (await isActiveAdmin(client)) return client;
+    } catch { /* Invalid configuration fails closed. */ }
+  }
+  redirect('/admin/login');
 }

@@ -1,9 +1,11 @@
+import { supabaseConfig } from '@/lib/supabase/config';
 import { login } from '../actions';
 
 export const dynamic = 'force-dynamic';
 
 export default async function Login({ searchParams }: { searchParams: Promise<{ erro?: string }> }) {
-  const enabled = process.env.CATALOG_MODE === 'supabase';
+  let enabled = false;
+  try { if(process.env.CATALOG_MODE === 'supabase'){supabaseConfig();enabled=true} } catch { /* configuration unavailable */ }
   const { erro } = await searchParams;
   return <section className="container mx-auto max-w-md px-6 py-24 space-y-6">
     <h1 className="text-3xl font-display font-bold">Acesso administrativo</h1>

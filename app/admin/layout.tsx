@@ -1,0 +1,5 @@
+import './admin.css';
+export const dynamic = 'force-dynamic';
+export default function AdminLayout({children}:{children:React.ReactNode}) {
+ return <main className="admin-area">{children}</main>;
+}

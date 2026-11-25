@@ -33,6 +33,20 @@ export type Database = {
                   Relationships: [
 
                   ]
+                },"vehicle_activity": {
+                  Row: {
+                    "actor": string | null,"following": Json | null,"id": string,"occurred_at": string,"operation": string,"previous": Json | null,"vehicle_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actor"?: string | null,"following"?: Json | null,"id"?: string,"occurred_at"?: string,"operation": string,"previous"?: Json | null,"vehicle_id": string
+                  }
+                  Update: {
+                    "actor"?: string | null,"following"?: Json | null,"id"?: string,"occurred_at"?: string,"operation"?: string,"previous"?: Json | null,"vehicle_id"?: string
+                  }
+                  Relationships: [
+
+                  ]
                 },"vehicle_features": {
                   Row: {
                     "feature_id": string,"vehicle_id": string
@@ -99,8 +113,14 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "is_catalog_admin":
+            "inventory_totals":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"is_catalog_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"save_vehicle":
+{ Args: { "equipment": (string)[],"fields": Json,"revision": string,"target": string }; Returns: string
                            }
           }
           Enums: {
