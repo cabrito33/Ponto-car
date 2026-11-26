@@ -56,3 +56,13 @@ A Data API permite INSERT/UPDATE administrativo de viaturas e gestão de associa
 O arquivo continua reversível através do regresso a rascunho. Eliminação definitiva exige operador autorizado, inventário prévio dos objetos, retirada da publicação e remoção controlada pela Storage API. A limpeza de objetos órfãos continua fora desta fase. Apenas o operador da base descartável apaga fixtures dos testes.
 
 A atividade apresenta o nome administrativo atual por consulta protegida. Uma conta sem perfil apresenta “Administrador indisponível” e uma operação sem identidade Auth apresenta “Sistema / operador da base”. Os IDs históricos são preservados. A consulta não devolve email ou outros campos do perfil. Ator e eventos continuam a ser definidos exclusivamente pelos triggers.
+
+## Revalidação de 26 de novembro de 2026
+
+No commit `8c3f355`, a [CI desta revisão](https://github.com/cabrito33/Ponto-car/actions/runs/45793684836) passou com instalação `npm ci`, ESLint, Next typegen, TypeScript, 11 testes unitários, build, 2 smoke HTTP e ambas as auditorias npm sem vulnerabilidades. O job database aplicou todas as migrations numa base descartável, passou o advisor de segurança e confirmou os tipos gerados: 8 testes, incluindo o cenário principal, passaram com PostgreSQL, Auth, Storage, Data API e Playwright administrativo. A Preview Vercel também passou; não foi alterada manualmente.
+
+A nova cobertura usa duas sessões administrativas simultâneas: uma das gravações com a mesma revisão é aceite e a outra falha com conflito. Verifica a invalidação por associação direta de equipamento, a rejeição de renomeação, dois incrementos na mesma transação, a identificação de administrador e operador, a recusa de adulteração do ator e a recusa de DELETE administrativo. O ensaio de navegador repete arquivo/restauro, logout, proteção das rotas, consola, teclado e overflow em 320, 390, 768 e 1440 px, com 16 capturas no artefacto da execução.
+
+Localmente foi reconstruída esta versão em modo demonstração e repetida a suite Chromium pública: 13/13 testes passaram, incluindo navegação, catálogo, seleção/comparação, encomenda e simulador com valores inválidos e limites nas quatro larguras. Não foram detetados erros de consola ou hidratação nestes percursos. Esta verificação não equivale a testes em todos os navegadores, nem valida credenciais ou infraestrutura comerciais. A base comercial não foi modificada.
+
+Conclusão técnica: correções prontas para revisão e merge. O lançamento comercial mantém a obrigação de MFA TOTP/AAL2 e da validação operacional descrita acima.
