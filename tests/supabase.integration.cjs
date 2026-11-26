@@ -141,6 +141,36 @@ test('fresh local stack: migrations, Data API, Storage, SSR catalogue and staff 
     assert.ok((await admin.from('vehicles').delete().eq('id',row.id)).error); sql("delete from public.vehicles where id='" + row.id + "'");
   });
   if (process.env.PLAYWRIGHT_MODULE) await t.test('admin browser, concurrency and audit', () => require('./admin-browser.cjs')(site,users.admin,admin,staff));
+
+  await t.test('two administrative sessions, monotonic revisions and direct equipment writes',async()=>{
+    const other=make(key);
+    ok(await other.auth.signInWithPassword({email:users.admin.email,password:users.admin.password}));
+    const vehicle={...row,id:randomUUID(),slug:'qa-'+randomUUID()};
+    ok(await admin.from('vehicles').insert(vehicle));
+    const get=async()=>ok(await admin.from('vehicles').select('*').eq('id',vehicle.id).single());
+    let current=await get();
+    const args={target:vehicle.id,revision:String(current.revision),fields:current,equipment:[]};
+    const results=await Promise.all([admin.rpc('save_vehicle',{...args,fields:{...current,preco:1}}),other.rpc('save_vehicle',{...args,fields:{...current,preco:2}})]);
+    assert.equal(results.filter(r=>!r.error).length,1);
+    assert.equal(results.filter(r=>r.error?.code==='40001').length,1);
+    current=await get();
+    const feature=ok(await other.from('features').insert({name:'Concurrent '+randomUUID()}).select('id').single());
+    ok(await other.from('vehicle_features').insert({vehicle_id:vehicle.id,feature_id:feature.id}));
+    assert.ok((await get()).revision>current.revision);
+    assert.equal((await admin.rpc('save_vehicle',{...args,revision:String(current.revision),fields:current})).error?.code,'40001');
+    assert.ok((await other.from('features').update({name:'Renamed'}).eq('id',feature.id)).error);
+    current=await get();
+    sql("begin; update public.vehicles set preco=3 where id='"+vehicle.id+"'; update public.vehicles set preco=4 where id='"+vehicle.id+"'; commit;");
+    assert.equal((await get()).revision,current.revision+2);
+    const history=ok(await admin.from('vehicle_activity').select('actor,activity_actor_name').eq('vehicle_id',vehicle.id));
+    assert.ok(history.some(a=>a.actor===users.admin.id && a.activity_actor_name==='admin'));
+    assert.ok(history.some(a=>a.actor===null && a.activity_actor_name==='Sistema / operador da base'));
+    assert.ok((await visitor.from('vehicle_activity').select('activity_actor_name')).error);
+    assert.deepEqual(ok(await staff.from('vehicle_activity').select('activity_actor_name')),[]);
+    assert.ok((await other.from('vehicle_activity').update({actor:users.staff.id}).eq('vehicle_id',vehicle.id)).error);
+    assert.ok((await other.from('vehicles').delete().eq('id',vehicle.id)).error);
+    sql("delete from public.vehicles where id='"+vehicle.id+"'");
+  });
   await t.test('actual login, protected page, logout and immediate revocation', async () => {
     const jar = new Map();
     for (const role of ['staff','admin']) {

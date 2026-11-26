@@ -35,9 +35,9 @@ export type Database = {
                   ]
                 },"vehicle_activity": {
                   Row: {
-                    "actor": string | null,"following": Json | null,"id": string,"occurred_at": string,"operation": string,"previous": Json | null,"vehicle_id": string
+                    "actor": string | null,"following": Json | null,"id": string,"occurred_at": string,"operation": string,"previous": Json | null,"vehicle_id": string,"activity_actor_name": string | null
                   }
-                  ComputedFields: never
+                  ComputedFields: "activity_actor_name"
                   Insert: {
                     "actor"?: string | null,"following"?: Json | null,"id"?: string,"occurred_at"?: string,"operation": string,"previous"?: Json | null,"vehicle_id": string
                   }
@@ -95,14 +95,14 @@ isOneToOne: false
                   ]
                 },"vehicles": {
                   Row: {
-                    "ano": number,"caixa": string,"cilindrada": number | null,"combustivel": string,"cor": string,"created_at": string,"descricao": string,"destaque": boolean,"emissoes": number | null,"estado": string,"garantia_meses": number | null,"historico_manutencao": string | null,"id": string,"iva_dedutivel": boolean,"km": number,"livro_revisoes": boolean,"lugares": number,"marca": string,"mes": number,"modelo": string,"portas": number,"potencia": number | null,"preco": number,"preco_anterior": number | null,"publication": string,"published_at": string | null,"segmento": string,"slug": string,"updated_at": string,"versao": string
+                    "ano": number,"caixa": string,"cilindrada": number | null,"combustivel": string,"cor": string,"created_at": string,"descricao": string,"destaque": boolean,"emissoes": number | null,"estado": string,"garantia_meses": number | null,"historico_manutencao": string | null,"id": string,"iva_dedutivel": boolean,"km": number,"livro_revisoes": boolean,"lugares": number,"marca": string,"mes": number,"modelo": string,"portas": number,"potencia": number | null,"preco": number,"preco_anterior": number | null,"publication": string,"published_at": string | null,"revision": number,"segmento": string,"slug": string,"updated_at": string,"versao": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "ano": number,"caixa": string,"cilindrada"?: number | null,"combustivel": string,"cor": string,"created_at"?: string,"descricao"?: string,"destaque"?: boolean,"emissoes"?: number | null,"estado"?: string,"garantia_meses"?: number | null,"historico_manutencao"?: string | null,"id"?: string,"iva_dedutivel"?: boolean,"km": number,"livro_revisoes"?: boolean,"lugares": number,"marca": string,"mes": number,"modelo": string,"portas": number,"potencia"?: number | null,"preco": number,"preco_anterior"?: number | null,"publication"?: string,"published_at"?: string | null,"segmento": string,"slug": string,"updated_at"?: string,"versao"?: string
+                    "ano": number,"caixa": string,"cilindrada"?: number | null,"combustivel": string,"cor": string,"created_at"?: string,"descricao"?: string,"destaque"?: boolean,"emissoes"?: number | null,"estado"?: string,"garantia_meses"?: number | null,"historico_manutencao"?: string | null,"id"?: string,"iva_dedutivel"?: boolean,"km": number,"livro_revisoes"?: boolean,"lugares": number,"marca": string,"mes": number,"modelo": string,"portas": number,"potencia"?: number | null,"preco": number,"preco_anterior"?: number | null,"publication"?: string,"published_at"?: string | null,"revision"?: number,"segmento": string,"slug": string,"updated_at"?: string,"versao"?: string
                   }
                   Update: {
-                    "ano"?: number,"caixa"?: string,"cilindrada"?: number | null,"combustivel"?: string,"cor"?: string,"created_at"?: string,"descricao"?: string,"destaque"?: boolean,"emissoes"?: number | null,"estado"?: string,"garantia_meses"?: number | null,"historico_manutencao"?: string | null,"id"?: string,"iva_dedutivel"?: boolean,"km"?: number,"livro_revisoes"?: boolean,"lugares"?: number,"marca"?: string,"mes"?: number,"modelo"?: string,"portas"?: number,"potencia"?: number | null,"preco"?: number,"preco_anterior"?: number | null,"publication"?: string,"published_at"?: string | null,"segmento"?: string,"slug"?: string,"updated_at"?: string,"versao"?: string
+                    "ano"?: number,"caixa"?: string,"cilindrada"?: number | null,"combustivel"?: string,"cor"?: string,"created_at"?: string,"descricao"?: string,"destaque"?: boolean,"emissoes"?: number | null,"estado"?: string,"garantia_meses"?: number | null,"historico_manutencao"?: string | null,"id"?: string,"iva_dedutivel"?: boolean,"km"?: number,"livro_revisoes"?: boolean,"lugares"?: number,"marca"?: string,"mes"?: number,"modelo"?: string,"portas"?: number,"potencia"?: number | null,"preco"?: number,"preco_anterior"?: number | null,"publication"?: string,"published_at"?: string | null,"revision"?: number,"segmento"?: string,"slug"?: string,"updated_at"?: string,"versao"?: string
                   }
                   Relationships: [
 
@@ -113,7 +113,10 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "inventory_totals":
+            "activity_actor_name":
+{ Args: { "activity": Omit<Database["public"]['Tables']["vehicle_activity"]['Row'], Database["public"]['Tables']["vehicle_activity"]['ComputedFields']> }; Returns: string
+                           },
+"inventory_totals":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "is_catalog_admin":

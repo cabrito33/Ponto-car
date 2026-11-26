@@ -13,7 +13,7 @@ A base é o merge da Fase 2 em `77f8917`. O layout raiz mantém fontes e metadad
 
 ## Escrita e autorização
 
-A migration `20261125165448_admin.sql` acrescenta a RPC invoker `save_vehicle`, a agregação `inventory_totals`, a tabela `vehicle_activity` e triggers. A RPC grava viatura e equipamento na mesma transação. Na edição bloqueia a linha e compara a revisão apresentada com `updated_at`. A chave primária impede duplicação ao repetir a criação. O slug é criado uma vez. O preço, publicação e restantes alterações da linha ficam documentados pelo trigger também numa escrita direta por PostgREST. Os snapshots contêm apenas colunas da viatura. A alteração de uma associação de equipamento também cria um evento e atualiza a revisão da viatura. O histórico não contém credenciais Auth nem um histórico independente de fotografias.
+A migration `20261125165448_admin.sql` acrescenta a RPC invoker `save_vehicle`, a agregação `inventory_totals`, a tabela `vehicle_activity` e triggers. A RPC grava viatura e equipamento na mesma transação. Na edição bloqueia a linha e compara o contador monotónico de revisão apresentado com o da linha. A chave primária impede duplicação ao repetir a criação. O slug é criado uma vez. O preço, publicação e restantes alterações da linha ficam documentados pelo trigger também numa escrita direta por PostgREST. Os snapshots contêm apenas colunas da viatura. A alteração de uma associação de equipamento também cria um evento e atualiza a revisão da viatura. O histórico não contém credenciais Auth nem um histórico independente de fotografias.
 
 | Identidade | Catálogo público | Painel e fotografias privadas | Histórico |
 |---|---|---|---|
@@ -44,3 +44,15 @@ Em 25 de novembro de 2026, passaram a instalação determinística, ESLint, gera
 Os jobs verify e database passaram com PostgreSQL, Auth, Storage e Next em modo de produção. Em Chromium, o administrador criou um rascunho, alterou preço, publicou, marcou como vendido, arquivou e restaurou. Uma gravação com revisão antiga falhou. A auditoria registou o preço anterior e o novo e recusou escrita pelo cliente. O logout terminou no login e a rota protegida recusou novo acesso. Foram capturadas quatro páginas em quatro larguras. [Execução verificada](https://github.com/cabrito33/Ponto-car/actions/runs/45660786877)
 
 Capturas desta execução com dados exclusivamente técnicos. [Resumo em desktop](qa-fase-3/1440-resumo.png) · [Inventário em telemóvel](qa-fase-3/390-inventario.png). Os artefactos de cada execução incluem as capturas da respetiva versão.
+
+## Integridade após revisão independente
+
+A migration incremental 20261126093345_integrity.sql substitui o timestamp como token de concorrência por um contador bigint limitado ao intervalo inteiro exato do JavaScript. O trigger controla o valor em cada INSERT/UPDATE, independentemente do valor enviado pelo cliente. Alterações a associações de equipamento incrementam a revisão através dos triggers existentes. Duas gravações RPC concorrentes com a mesma revisão bloqueiam a linha e apenas uma pode ser aceite. updated_at continua a servir para apresentação e ordenação.
+
+O vocabulário de equipamento é imutável, incluindo nomes sem associações, para evitar corridas entre associação e renomeação. Criar um nome corrigido e reassociar cada viatura constitui uma alteração explícita e auditada. Eliminar um equipamento por um administrador ainda é permitido e as associações eliminadas em cascata atualizam as revisões.
+
+A Data API permite INSERT/UPDATE administrativo de viaturas e gestão de associações, sempre com RLS, revisão e auditoria na base. Uma escrita direta não faz por si a comparação otimista da revisão do editor. O editor deve usar save_vehicle para verificar a revisão e gravar viatura e associações atomicamente. Integrações que escrevam diretamente devem assumir essa responsabilidade. DELETE de vehicles é recusado aos clientes, incluindo administradores.
+
+O arquivo continua reversível através do regresso a rascunho. Eliminação definitiva exige operador autorizado, inventário prévio dos objetos, retirada da publicação e remoção controlada pela Storage API. A limpeza de objetos órfãos continua fora desta fase. Apenas o operador da base descartável apaga fixtures dos testes.
+
+A atividade apresenta o nome administrativo atual por consulta protegida. Uma conta sem perfil apresenta “Administrador indisponível” e uma operação sem identidade Auth apresenta “Sistema / operador da base”. Os IDs históricos são preservados. A consulta não devolve email ou outros campos do perfil. Ator e eventos continuam a ser definidos exclusivamente pelos triggers.
