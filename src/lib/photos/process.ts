@@ -6,7 +6,7 @@ export type PhotoVariant = { bytes: Buffer; width: number; height: number; sha25
 const invalid = () => new Error('Fotografia inválida. Utilize JPEG, PNG ou WebP estático, até 12 MiB e 40 megapíxeis.');
 function signature(b: Buffer): string | undefined {
   if (b.length >= 3 && b[0] === 255 && b[1] === 216 && b[2] === 255) return 'jpeg';
-  if (b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))) return 'png';
+  if (b.length >= 8 && [137,80,78,71,13,10,26,10].every((value,index) => b[index] === value)) return 'png';
   if (b.length >= 12 && b.toString('ascii',0,4) === 'RIFF' && b.toString('ascii',8,12) === 'WEBP') return 'webp';
 }
 export async function processPhoto(input: Buffer, declaredMime: string): Promise<{ gallery: PhotoVariant; thumbnail: PhotoVariant; inputBytes: number }> {
@@ -39,3 +39,4 @@ export async function processPhoto(input: Buffer, declaredMime: string): Promise
     return {gallery,thumbnail,inputBytes:input.length};
   } catch { throw invalid(); }
 }
+
