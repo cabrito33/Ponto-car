@@ -87,7 +87,7 @@ export function parseVehicle(form: FormData) {
     publication = String(form.get("publication") ?? "draft");
   if (
     !uuid.test(id) ||
-    (revision && !Number.isFinite(Date.parse(revision))) ||
+    (revision && (!/^[1-9][0-9]*$/.test(revision) || !Number.isSafeInteger(Number(revision)))) ||
     !Object.hasOwn(publications, publication) ||
     (!revision && publication !== "draft")
   )

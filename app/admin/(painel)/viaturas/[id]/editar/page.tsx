@@ -56,7 +56,7 @@ export default async function Edit({
         ))}
       </details>
       <Editor
-        key={v.updated_at}
+        key={v.revision}
         vehicle={v}
         id={id}
         features={f.data.map((x) => x.name)}

@@ -69,7 +69,7 @@ export function Editor({
       }}
     >
       <input type="hidden" name="id" value={id} />
-      <input type="hidden" name="revision" value={vehicle?.updated_at ?? ""} />
+      <input type="hidden" name="revision" value={vehicle?.revision ?? ""} />
       {Object.entries(groups).map(([group, keys]) => (
         <fieldset key={group}>
           <legend>{group}</legend>

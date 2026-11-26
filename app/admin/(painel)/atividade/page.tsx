@@ -27,7 +27,7 @@ export default async function Activity({
     page = pageOf(p.pagina);
   let q = db
     .from("vehicle_activity")
-    .select("*", { count: "exact" })
+    .select("*,activity_actor_name", { count: "exact" })
     .order("occurred_at", { ascending: false })
     .order("id");
   if (p.operacao && Object.keys(changes).includes(p.operacao))
@@ -72,7 +72,7 @@ export default async function Activity({
               )?.marca ?? "",
             )}
           </summary>
-          <p>Viatura {a.vehicle_id}</p>
+          <p>Responsável · {a.activity_actor_name}</p><p>Viatura {a.vehicle_id}</p>
           {Object.keys({ ...Object(a.previous), ...Object(a.following) })
             .filter((k) => Object(a.previous)[k] !== Object(a.following)[k])
             .map((k) => (

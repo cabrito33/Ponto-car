@@ -138,7 +138,7 @@ test('fresh local stack: migrations, Data API, Storage, SSR catalogue and staff 
     assert.deepEqual(ok(await visitor.from('features').select('id')),[]);
     assert.equal((await fetch(site + '/media/vehicles/' + path)).status,404);
     for (const bucket of ['vehicle-drafts','vehicle-published']) ok(await admin.storage.from(bucket).remove([path]));
-    ok(await admin.from('vehicles').delete().eq('id',row.id));
+    assert.ok((await admin.from('vehicles').delete().eq('id',row.id)).error); sql("delete from public.vehicles where id='" + row.id + "'");
   });
   if (process.env.PLAYWRIGHT_MODULE) await t.test('admin browser, concurrency and audit', () => require('./admin-browser.cjs')(site,users.admin,admin,staff));
   await t.test('actual login, protected page, logout and immediate revocation', async () => {

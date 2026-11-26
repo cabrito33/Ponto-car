@@ -45,7 +45,7 @@ module.exports = async function adminBrowser(site, account, admin, staff) {
     assert.equal((await fetch(site + "/stock/" + initial.slug)).status, 404);
     const args = {
       target: id,
-      revision: initial.updated_at,
+      revision: String(initial.revision),
       fields: initial,
       equipment: [],
     };
