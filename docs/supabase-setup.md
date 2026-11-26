@@ -41,3 +41,5 @@ values ('<UUID confirmado em Auth>'::uuid, '<nome confirmado>', 'admin', true);
 Rever definições de email, recuperação de conta, políticas de retenção, backups e acesso dos operadores antes de introduzir dados comerciais. A inclusão de serviços com custo depende de autorização do proprietário.
 
 Documentação oficial consultada para esta implementação. [SSR e cookies no Next.js](https://supabase.com/docs/guides/auth/server-side/nextjs), [Data API](https://supabase.com/docs/guides/api/securing-your-api), [Storage e controlo de acesso](https://supabase.com/docs/guides/storage/security/access-control), [changelog Supabase](https://supabase.com/changelog).
+
+A Fase 3 acrescenta uma migration incremental para gestão transacional e auditoria. Confirmar o limite de login em Auth e rever o requisito de MFA antes de disponibilizar o painel comercial. [Operação da Fase 3](fase-3-admin.md)

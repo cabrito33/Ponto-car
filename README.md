@@ -76,3 +76,7 @@ npm run test:smoke
 `test:smoke` verifica respostas HTTP/HTML e imagens, não substitui testes num navegador. Pode definir `TEST_ORIGIN` para outra porta local. A imagem Open Graph estática pode ser regenerada com `node scripts/generate-og.cjs` usando o Sharp já instalado.
 
 O workflow `.github/workflows/verify.yml` repete estas verificações nas PRs para `main`, incluindo smoke HTTP. As auditorias ficam no resumo e num artefacto JSON mesmo quando falham; qualquer vulnerabilidade reportada bloqueia o job. Actions fixadas por SHA, acesso apenas de leitura e sem credenciais persistidas no checkout.
+
+## Administração do inventário
+
+[Manual do proprietário](docs/manual-administracao.md) · [Arquitetura, permissões e testes da Fase 3](docs/fase-3-admin.md).
