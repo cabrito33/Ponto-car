@@ -116,7 +116,7 @@ test('fresh local stack: migrations, Data API, Storage, SSR catalogue and staff 
     assert.equal((await fetch(site + '/stock/' + archived.slug)).status,404,'archived slug');
   });
   await t.test('photo authorization, concurrent operations, storage and recovery', async () => {
-    await require('./photo-lifecycle.integration.cjs')({ row, users, visitor, ok, sql, makeClient: () => make(key), postForm, site });
+    await require('./photo-lifecycle.integration.cjs')({ row, users, visitor, ok, sql, container, makeClient: () => make(key), postForm, site });
   });
   if (process.env.PLAYWRIGHT_MODULE) await t.test('admin browser, concurrency and audit', () => require('./admin-browser.cjs')(site,users.admin,admin,staff));
 

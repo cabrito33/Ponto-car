@@ -176,10 +176,15 @@ end $$;
 create function private.photo_lock_authority(actor_id uuid, worker boolean) returns void
 language plpgsql set search_path='' as $$
 begin
+  if auth.uid() is null or actor_id is null or (not worker and auth.uid()<>actor_id) then raise insufficient_privilege; end if;
+  -- PostgreSQL FOR SHARE conflicts with Auth ban updates and user deletion.
+  -- Lock both users in UUID order before locking their dependent records.
+  perform 1 from auth.users u where u.id in (actor_id,auth.uid()) order by u.id for share;
   if worker then
+    perform 1 from auth.sessions s where s.id=(auth.jwt()->>'session_id')::uuid and s.user_id=auth.uid() for share;
+    if not found then raise insufficient_privilege; end if;
     perform 1 from private.photo_processors where user_id=auth.uid() for share;
     if not found or not private.photo_worker() then raise insufficient_privilege; end if;
-  elsif auth.uid() is distinct from actor_id then raise insufficient_privilege;
   end if;
   perform 1 from public.staff_profiles where id=actor_id and active and role='admin' for share;
   if not found or not private.photo_admin(actor_id) then raise insufficient_privilege; end if;
@@ -508,7 +513,8 @@ create function private.photo_eligible(b text,p text) returns boolean language s
   ) and not private.photo_referenced(b,p)
     and not exists (select from private.photo_retired where bucket=b and path=p and retired_at>statement_timestamp()-interval '24 hours')
 $$;
-create function private.photo_reconcile(p_limit integer,p_after text default '') returns jsonb
+create function private.photo_reconcile(p_limit integer,p_after text default '',p_operations_after uuid default null,
+  p_missing_after text default '',p_cleanup_after text default '') returns jsonb
 language plpgsql stable security definer set search_path='' as $$
 declare candidates jsonb; pending jsonb; missing jsonb; cleanup jsonb;
 begin
@@ -520,23 +526,25 @@ begin
     where o.bucket_id||'/'||o.name>p_after and private.photo_eligible(o.bucket_id,o.name)
       and c.completed_at is null order by cursor limit p_limit
   ) x;
-  select coalesce(jsonb_agg(to_jsonb(x)),'[]') into pending from (
-    select id,vehicle_id,image_id,kind,state,generation,expires_at,lease_until,failure
-    from public.photo_operations where state not in ('ready','cancelled') order by created_at,id limit p_limit
+  select coalesce(jsonb_agg(to_jsonb(x) order by x.cursor),'[]') into pending from (
+    select id,vehicle_id,image_id,kind,state,generation,expires_at,lease_until,failure,id as cursor
+    from public.photo_operations where state not in ('ready','cancelled')
+      and (p_operations_after is null or id>p_operations_after) order by id limit p_limit
   ) x;
-  select coalesce(jsonb_agg(to_jsonb(x)),'[]') into missing from (
-    select i.id as image_id,r.bucket,r.path
+  select coalesce(jsonb_agg(to_jsonb(x) order by x.cursor),'[]') into missing from (
+    select i.id as image_id,r.bucket,r.path,i.id||'/'||r.bucket||'/'||r.path as cursor
     from public.vehicle_images i left join private.photo_drafts d on d.image_id=i.id
     cross join lateral (select distinct * from (values(i.bucket,i.object_path),(i.bucket,i.thumbnail_path),
       ('vehicle-drafts',d.gallery_path),('vehicle-drafts',d.thumbnail_path)) loc(bucket,path)) r
-    where r.path is not null and not exists (select from storage.objects where bucket_id=r.bucket and name=r.path)
-    order by i.id,r.bucket,r.path limit p_limit
+    where r.path is not null and i.id||'/'||r.bucket||'/'||r.path>p_missing_after
+      and not exists (select from storage.objects where bucket_id=r.bucket and name=r.path)
+    order by cursor limit p_limit
   ) x;
   -- Retain discovery of an unfinished claim after Storage deleted its object
   -- but the worker lost the response or stopped before recording completion.
-  select coalesce(jsonb_agg(to_jsonb(x)),'[]') into cleanup from (
+  select coalesce(jsonb_agg(to_jsonb(x) order by x.cursor),'[]') into cleanup from (
     select id,bucket,path,requester,lease_until,failure,bucket||'/'||path as cursor
-    from private.photo_cleanup where completed_at is null and bucket||'/'||path>p_after
+    from private.photo_cleanup where completed_at is null and bucket||'/'||path>p_cleanup_after
     order by cursor limit p_limit
   ) x;
   return jsonb_build_object('candidates',candidates,'operations',pending,'missing',missing,'cleanup',cleanup);
@@ -728,12 +736,13 @@ $$;
 revoke all on function public.photo_remove(uuid,uuid,bigint,text) from public,anon,authenticated;
 grant execute on function public.photo_remove(uuid,uuid,bigint,text), private.photo_remove(uuid,uuid,bigint,text) to authenticated;
 
-create function public.photo_reconcile(p_limit integer,p_after text default '') returns jsonb
+create function public.photo_reconcile(p_limit integer,p_after text default '',p_operations_after uuid default null,
+  p_missing_after text default '',p_cleanup_after text default '') returns jsonb
 language sql stable security invoker set search_path='' as $$
-  select private.photo_reconcile(p_limit,p_after)
+  select private.photo_reconcile(p_limit,p_after,p_operations_after,p_missing_after,p_cleanup_after)
 $$;
-revoke all on function public.photo_reconcile(integer,text) from public,anon,authenticated;
-grant execute on function public.photo_reconcile(integer,text), private.photo_reconcile(integer,text) to authenticated;
+revoke all on function public.photo_reconcile(integer,text,uuid,text,text) from public,anon,authenticated;
+grant execute on function public.photo_reconcile(integer,text,uuid,text,text), private.photo_reconcile(integer,text,uuid,text,text) to authenticated;
 
 create function public.photo_cleanup_request(p_bucket text,p_path text) returns jsonb
 language sql security invoker set search_path='' as $$

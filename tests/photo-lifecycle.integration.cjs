@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { randomUUID, createHash } = require('node:crypto');
 const sharp = require('sharp');
 
-module.exports = async function photoLifecycle({ row, users, visitor, ok, sql, makeClient, postForm, site }) {
+module.exports = async function photoLifecycle({ row, users, visitor, ok, sql, container, makeClient, postForm, site }) {
   const { admin: human, staff: employee, processor: technical } = users;
   const admin = human.client, staff = employee.client, worker = technical.client;
   const other = makeClient();
@@ -74,6 +74,7 @@ module.exports = async function photoLifecycle({ row, users, visitor, ok, sql, m
   assert.ok((await worker.rpc('photo_finish', finishArgs(previous))).error);
   assert.ok((await worker.storage.from(attempt.target_bucket).download(previous.gallery_path)).error);
   await writeOutputs(attempt);
+  await require('./photo-authority-locks.cjs')({ container, sql, humanId: human.id, worker, operation: attempt, manifest });
   const ready = await call(worker, 'finish', finishArgs(attempt));
   assert.equal(ready.state, 'ready');
   assert.deepEqual(await call(worker, 'finish', finishArgs(attempt)), ready);
@@ -146,6 +147,9 @@ module.exports = async function photoLifecycle({ row, users, visitor, ok, sql, m
   // Reconciliation must leave current drafts intact even when object age passes eligibility.
   sql("update storage.objects set created_at=clock_timestamp()-interval '2 days' where bucket_id in ('vehicle-staging','vehicle-drafts','vehicle-published'); update private.photo_retired set retired_at=clock_timestamp()-interval '2 days'");
   const dry = await call(admin, 'reconcile', { p_limit: 100 });
+  const pagination = require('node:fs').readFileSync(require.resolve('./photo-reconcile-pagination.sql'), 'utf8');
+  assert.match(human.id, /^[a-f0-9-]{36}$/);
+  sql("begin; select set_config('request.jwt.claims','" + JSON.stringify({ sub: human.id, role: 'authenticated' }) + "',true);" + pagination + '; rollback;');
   assert.ok(dry.candidates.some(c => c.path === publishing.gallery_path));
   assert.ok(!dry.candidates.some(c => c.path === ready.gallery_path));
   assert.ok((await admin.rpc('photo_cleanup_request', { p_bucket: ready.target_bucket, p_path: ready.gallery_path })).error);
