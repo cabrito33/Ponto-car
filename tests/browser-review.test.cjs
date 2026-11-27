@@ -212,3 +212,14 @@ test('catalog search, selection, comparison and detail survive client navigation
   await page.getByRole('table').getByRole('link',{name:/Opel/}).click();
   await page.getByRole('heading',{level:1,name:'Opel Astra'}).waitFor();
 }));
+test('photo gallery dialog restores focus and handles Escape',async()=>{
+ await session(390,async(page)=>{
+  await page.goto(origin+'/stock/mercedes-benz-c200-d-avantgarde-2015');
+  const open=page.getByRole('button',{name:'Ampliar fotografia'});
+  await open.click({timeout:3000});
+  await page.getByRole('dialog',{name:'Fotografias da viatura'}).waitFor();
+  await page.keyboard.press('Escape');
+  assert.equal(await page.getByRole('dialog').count(),0);
+  assert.equal(await open.evaluate(el=>el===document.activeElement),true);
+ });
+});
