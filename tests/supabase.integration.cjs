@@ -40,12 +40,13 @@ test('fresh local stack: migrations, Data API, Storage, SSR catalogue and staff 
   const visitor = make(key);
   const authAdmin = make(status.SECRET_KEY || status.SERVICE_ROLE_KEY).auth.admin;
   const users = {};
-  for (const role of ['staff','admin']) {
+  for (const role of ['staff','admin','processor']) {
     const email = role + '-' + randomUUID() + '@example.invalid';
     const password = randomBytes(32).toString('hex');
     const { user } = ok(await authAdmin.createUser({ email, password, email_confirm:true }));
     assert.match(user.id, /^[0-9a-f-]{36}$/);
-    sql("insert into public.staff_profiles(id,name,role,active) values ('" + user.id + "','" + role + "','" + role + "',true)");
+    if (role === 'processor') sql("insert into private.photo_processors(user_id) values ('" + user.id + "')");
+    else sql("insert into public.staff_profiles(id,name,role,active) values ('" + user.id + "','" + role + "','" + role + "',true)");
     const client = make(key);
     ok(await client.auth.signInWithPassword({email,password}));
     users[role] = { email, password, client, id:user.id };
@@ -55,10 +56,11 @@ test('fresh local stack: migrations, Data API, Storage, SSR catalogue and staff 
     km:0, preco:0, historico_manutencao:'Resumo técnico QA', cor:'QA', segmento:'QA', portas:2, lugares:2, combustivel:'Gasolina', caixa:'Manual' };
   const archived = { ...row, id:randomUUID(), slug:'qa-' + randomUUID(), publication:'archived' };
 
-  const appEnv = {...process.env, CATALOG_MODE:'supabase', NEXT_PUBLIC_SUPABASE_URL:api, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:key};
+  const appEnv = {...process.env, CATALOG_MODE:'supabase', NEXT_PUBLIC_SUPABASE_URL:api, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:key,
+    PHOTO_PROCESSOR_EMAIL:users.processor.email, PHOTO_PROCESSOR_PASSWORD:users.processor.password};
   execFileSync(process.execPath, ['node_modules/next/dist/bin/next','build'], {env:appEnv,stdio:'inherit'});
   const fs = require('node:fs');
-  const secrets = [status.SECRET_KEY,status.SERVICE_ROLE_KEY].filter(Boolean);
+  const secrets = [status.SECRET_KEY,status.SERVICE_ROLE_KEY,users.processor.password].filter(Boolean);
   assert.ok(secrets.length);
   for(const file of fs.readdirSync('.next/static',{recursive:true}).filter(p=>p.endsWith('.js'))) {
     const bundle = fs.readFileSync('.next/static/'+file,'utf8');
@@ -113,32 +115,8 @@ test('fresh local stack: migrations, Data API, Storage, SSR catalogue and staff 
     assert.ok(html.includes('QA Fixture') && html.includes('Resumo técnico QA'), 'published vehicle and maintenance rendered');
     assert.equal((await fetch(site + '/stock/' + archived.slug)).status,404,'archived slug');
   });
-  await t.test('private draft bytes and explicit image publication',async () => {
-    const id = randomUUID(), path = row.id + '/' + id + '.png';
-    const bytes = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/Zk8AAAAASUVORK5CYII=', 'base64');
-    for (const client of [visitor,staff]) assert.ok((await client.storage.from('vehicle-drafts').upload(path,bytes,{contentType:'image/png'})).error);
-    for (const bucket of ['vehicle-drafts','vehicle-published']) ok(await admin.storage.from(bucket).upload(path,bytes,{contentType:'image/png'}));
-    for (const bucket of ['vehicle-drafts','vehicle-published']) assert.ok((await visitor.storage.from(bucket).download(path)).error);
-    ok(await admin.from('vehicle_images').insert({id,vehicle_id:row.id,object_path:path,alt:'QA'}));
-    assert.deepEqual(ok(await visitor.from('vehicle_images').select('id')),[]);
-    const jar = new Map();
-    assert.equal(await postForm('/admin/login',{email:users.admin.email,password:users.admin.password},jar),'/admin');
-    const cookie = [...jar].map(([k,v])=>k+'='+v).join('; ');
-    const image = await fetch(site+'/admin/fotos/'+id,{headers:{cookie}});
-    assert.equal(image.status,200);
-    assert.match(image.headers.get('cache-control'),/no-store/);
-    assert.deepEqual(Buffer.from(await image.arrayBuffer()),bytes);
-    assert.equal((await fetch(site+'/admin/fotos/'+id,{redirect:'manual'})).status,307);
-    assert.equal((await fetch(site+'/admin/logout',{method:'POST',headers:{cookie,origin:'https://example.invalid'}})).status,403);
-    ok(await admin.from('vehicle_images').update({bucket:'vehicle-published'}).eq('id',id));
-    assert.deepEqual(ok(await visitor.from('vehicle_images').select('id')),[{id}]);
-    for (const client of [visitor,staff]) assert.ok((await client.storage.from('vehicle-published').createSignedUrl(path,60)).error);
-    assert.equal((await fetch(site + '/media/vehicles/' + path)).status,200);
-    ok(await admin.from('vehicles').update({publication:'archived'}).eq('id',row.id));
-    assert.deepEqual(ok(await visitor.from('features').select('id')),[]);
-    assert.equal((await fetch(site + '/media/vehicles/' + path)).status,404);
-    for (const bucket of ['vehicle-drafts','vehicle-published']) ok(await admin.storage.from(bucket).remove([path]));
-    assert.ok((await admin.from('vehicles').delete().eq('id',row.id)).error); sql("delete from public.vehicles where id='" + row.id + "'");
+  await t.test('photo authorization, concurrent operations, storage and recovery', async () => {
+    await require('./photo-lifecycle.integration.cjs')({ row, users, visitor, ok, sql, makeClient: () => make(key), postForm, site });
   });
   if (process.env.PLAYWRIGHT_MODULE) await t.test('admin browser, concurrency and audit', () => require('./admin-browser.cjs')(site,users.admin,admin,staff));
 
