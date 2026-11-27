@@ -66,3 +66,8 @@ test('XMP stripped and output digests bind exact bytes',async()=>{
  const out=await processPhoto(input,'image/jpeg');
  for(const [variant,max] of [[out.gallery,4*1024*1024],[out.thumbnail,1024*1024]]){assert.equal((await sharp(variant.bytes).metadata()).xmp,undefined);assert.equal(variant.sha256,require('node:crypto').createHash('sha256').update(variant.bytes).digest('hex'));assert.ok(variant.bytes.length<=max);}
 });
+test('chunk identifiers must preserve high bits',async()=>{
+ const b=await sharp({create:{width:16,height:16,channels:3,background:'#fff'}}).png().toBuffer();
+ b[b.length-8]|=128;
+ await assert.rejects(processPhoto(b,'image/png'));
+});

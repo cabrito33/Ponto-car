@@ -10,7 +10,7 @@ export function inspectWebpHeader(b: Buffer): { width: number; height: number } 
   let dimensions: { width: number; height: number } | undefined;
   for (let offset = 12; offset < b.length;) {
     if (offset + 8 > b.length) throw invalid();
-    const kind = b.toString('ascii', offset, offset + 4), size = b.readUInt32LE(offset + 4), start = offset + 8;
+    const kind = b.toString('latin1', offset, offset + 4), size = b.readUInt32LE(offset + 4), start = offset + 8;
     if (size > b.length - start || kind === 'ANIM' || kind === 'ANMF') throw invalid();
     let width = 0, height = 0;
     if (kind === 'VP8X') {
@@ -37,7 +37,7 @@ export function inspectWebpHeader(b: Buffer): { width: number; height: number } 
 function signature(b: Buffer): string | undefined {
   if (b.length >= 3 && b[0] === 255 && b[1] === 216 && b[2] === 255) return 'jpeg';
   if (b.length >= 8 && [137,80,78,71,13,10,26,10].every((value,index) => b[index] === value)) return 'png';
-  if (b.length >= 12 && b.toString('ascii',0,4) === 'RIFF' && b.toString('ascii',8,12) === 'WEBP') return 'webp';
+  if (b.length >= 12 && b.toString('latin1',0,4) === 'RIFF' && b.toString('latin1',8,12) === 'WEBP') return 'webp';
 }
 export async function processPhoto(input: Buffer, declaredMime: string): Promise<{ gallery: PhotoVariant; thumbnail: PhotoVariant; inputBytes: number }> {
   if (!input.length || input.length > PHOTO_LIMITS.bytes) throw invalid();
@@ -54,8 +54,8 @@ export async function processPhoto(input: Buffer, declaredMime: string): Promise
       for (let offset = 8; offset + 12 <= input.length;) {
         const size = input.readUInt32BE(offset);
         if (size > input.length - offset - 12) throw invalid();
-        if (input.toString('ascii',offset+4,offset+8) === 'acTL') throw invalid();
-        if (input.toString('ascii',offset+4,offset+8) === 'IEND') {
+        if (input.toString('latin1',offset+4,offset+8) === 'acTL') throw invalid();
+        if (input.toString('latin1',offset+4,offset+8) === 'IEND') {
           if (size !== 0 || offset + 12 !== input.length || input.readUInt32BE(offset+8) !== 0xae426082) throw invalid();
           ended = true;
         }
@@ -76,4 +76,5 @@ export async function processPhoto(input: Buffer, declaredMime: string): Promise
     return {gallery,thumbnail,inputBytes:input.length};
   } catch { throw invalid(); }
 }
+
 
