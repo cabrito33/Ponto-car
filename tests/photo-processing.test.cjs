@@ -32,3 +32,37 @@ test('animated WebP and APNG rejected',async()=>{
  const chunk=Buffer.alloc(20);chunk.writeUInt32BE(8,0);chunk.write('acTL',4);chunk.writeUInt32BE(2,8);
  await assert.rejects(processPhoto(Buffer.concat([png.subarray(0,33),chunk,png.subarray(33)]),'image/png'));
 });
+test('WebP header preflight rejects animation flag and oversize canvas before decoding',()=>{
+ const { inspectWebpHeader } = require('../src/lib/photos/process.ts');
+ const b=Buffer.alloc(30);b.write('RIFF');b.writeUInt32LE(22,4);b.write('WEBPVP8X',8);b.writeUInt32LE(10,16);
+ b.writeUIntLE(12000,24,3);b.writeUIntLE(1,27,3);
+ assert.throws(()=>inspectWebpHeader(b));
+ b.writeUIntLE(15,24,3);b[20]=2;assert.throws(()=>inspectWebpHeader(b));
+ b[20]=0;assert.deepEqual(inspectWebpHeader(b),{width:16,height:2});
+});
+test('PNG requires complete terminal IEND',async()=>{
+ const b=await sharp({create:{width:16,height:16,channels:3,background:'#fff'}}).png().toBuffer();
+ await assert.rejects(processPhoto(b.subarray(0,b.length-12),'image/png'));
+ await assert.rejects(processPhoto(Buffer.concat([b,Buffer.from([0])]),'image/png'));
+});
+function pngChunk(kind,data){const type=Buffer.from(kind);const out=Buffer.alloc(data.length+12);out.writeUInt32BE(data.length);type.copy(out,4);data.copy(out,8);out.writeUInt32BE(require('node:zlib').crc32(Buffer.concat([type,data])),out.length-4);return out;}
+test('valid single-frame APNG and WebP animation containers rejected',async()=>{
+ const png=await sharp({create:{width:16,height:16,channels:3,background:'#fff'}}).png().toBuffer();
+ const actl=Buffer.alloc(8);actl.writeUInt32BE(1);
+ const fctl=Buffer.alloc(26);fctl.writeUInt32BE(16,4);fctl.writeUInt32BE(16,8);fctl.writeUInt16BE(1,20);fctl.writeUInt16BE(10,22);
+ const apng=Buffer.concat([png.subarray(0,33),pngChunk('acTL',actl),pngChunk('fcTL',fctl),png.subarray(33)]);
+ assert.equal((await sharp(apng).metadata()).width,16);await sharp(apng).raw().toBuffer();
+ await assert.rejects(processPhoto(apng,'image/png'));
+ const raw=Buffer.alloc(16*32*3);raw.fill(255,16*16*3);
+ const two=await sharp(raw,{raw:{width:16,height:32,channels:3,pageHeight:16}}).webp({delay:[100,100]}).toBuffer();
+ const parts=[two.subarray(0,12)];let frames=0;
+ for(let p=12;p<two.length;){const size=two.readUInt32LE(p+4),end=p+8+size+(size%2);if(two.toString('ascii',p,p+4)!=='ANMF'||++frames===1)parts.push(two.subarray(p,end));p=end;}
+ const one=Buffer.concat(parts);one.writeUInt32LE(one.length-8,4);
+ assert.equal((await sharp(one).metadata()).pages,1);await sharp(one).raw().toBuffer();await assert.rejects(processPhoto(one,'image/webp'));
+});
+test('XMP stripped and output digests bind exact bytes',async()=>{
+ const input=await sharp({create:{width:32,height:16,channels:3,background:'#fff'}}).jpeg().withXmp('<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"/></x:xmpmeta>').toBuffer();
+ assert.ok((await sharp(input).metadata()).xmp);
+ const out=await processPhoto(input,'image/jpeg');
+ for(const [variant,max] of [[out.gallery,4*1024*1024],[out.thumbnail,1024*1024]]){assert.equal((await sharp(variant.bytes).metadata()).xmp,undefined);assert.equal(variant.sha256,require('node:crypto').createHash('sha256').update(variant.bytes).digest('hex'));assert.ok(variant.bytes.length<=max);}
+});
