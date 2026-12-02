@@ -161,6 +161,7 @@ module.exports = async function photoLifecycle({ row, users, visitor, ok, sql, c
   const done = await call(worker, 'cleanup_finish', { p_claim: clean.id, p_lease: lease.lease_until, p_failed: false });
   assert.ok(done.completed_at);
   assert.equal((await call(worker, 'cleanup_claim', { p_claim: clean.id })).completed_at, done.completed_at);
+  await require('./photo-http.integration.cjs')({ site, vehicle: row.id, cookie, admin, ok });
   await call(admin, 'remove', { p_action: 'remove', p_image: op.image_id, p_vehicle: row.id, p_revision: await revision() });
   assert.ok((await admin.from('vehicles').delete().eq('id', row.id)).error);
   sql("delete from public.vehicles where id='" + row.id + "'");

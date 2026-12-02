@@ -1,4 +1,12 @@
 // Types for the car and other entities
+export interface CarPhoto {
+  src: string;
+  thumbnail?: string;
+  alt: string;
+  width?: number;
+  height?: number;
+}
+
 export interface Car {
   id: string;
   slug: string;
@@ -26,6 +34,7 @@ export interface Car {
   garantiaMeses?: number;
   destaque?: boolean;
   imagens: string[];
+  fotos?: CarPhoto[];
   imagemAlt?: string;
   equipamento: string[];
   descricao: string;

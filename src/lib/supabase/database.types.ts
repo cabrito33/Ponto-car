@@ -167,7 +167,7 @@ isOneToOne: false
 { Args: { "p_generation": number,"p_manifest": Json,"p_operation": string }; Returns: Json
                            },
 "photo_reconcile":
-{ Args: { "p_after"?: string,"p_limit": number }; Returns: Json
+{ Args: { "p_after"?: string,"p_cleanup_after"?: string,"p_limit": number,"p_missing_after"?: string,"p_operations_after"?: string }; Returns: Json
                            },
 "photo_remove":
 { Args: { "p_action": string,"p_image": string,"p_revision": number,"p_vehicle": string }; Returns: number

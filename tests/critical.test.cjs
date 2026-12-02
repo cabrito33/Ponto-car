@@ -103,11 +103,15 @@ test('canonical URL uses public config, Vercel deployment fallback and local-onl
 
 test('database adapter orders approved photos and preserves absent warranty, zero price and emissions', () => {
   const { fromRow } = require('../src/lib/catalog/row.ts');
-  const row = { combustivel:'Elétrico', caixa:'Automática', estado:'Reservado', garantia_meses:null, preco:0, emissoes:0,
-    vehicle_images:[{id:'a',position:0,is_primary:false,object_path:'v/a.png',alt:'Lateral'},
-      {id:'b',position:3,is_primary:true,object_path:'v/b.png',alt:'Frente'}],vehicle_features:[{features:{name:'QA'}}] };
+  const row = { id:'v', combustivel:'Elétrico', caixa:'Automática', estado:'Reservado', garantia_meses:null, preco:0, emissoes:0,
+    vehicle_images:[{id:'a',position:0,is_primary:false,photo_state:'published',alt:'Lateral'},
+      {id:'b',position:3,is_primary:true,photo_state:'published',alt:'Frente'},
+      {id:'c',position:1,is_primary:false,photo_state:'legacy',alt:'Antiga'}],vehicle_features:[{features:{name:'QA'}}] };
   const car = fromRow(row);
-  assert.deepEqual(car.imagens,['/media/vehicles/v/b.png','/media/vehicles/v/a.png']);
+  assert.deepEqual(car.imagens,['/media/vehicles/v/b.webp','/media/vehicles/v/a.webp']);
+  assert.deepEqual(car.fotos.map(f => [f.alt, f.thumbnail]), [
+    ['Frente','/media/vehicles/v/b.webp?thumb=1'], ['Lateral','/media/vehicles/v/a.webp?thumb=1'],
+  ]);
   assert.equal(car.imagemAlt,'Frente');
   assert.equal(car.garantiaMeses,undefined);
   assert.equal(car.emissoes,0);
