@@ -33,8 +33,7 @@ async function accessToken() {
   return (await signingIn).token;
 }
 
-export async function processorClient(signal: AbortSignal) {
-  const token = await accessToken();
+function transport(token: string, signal: AbortSignal) {
   const { url, key } = supabaseConfig();
   const db = createClient<Database>(url, key, {
     accessToken: async () => token,
@@ -48,5 +47,14 @@ export async function processorClient(signal: AbortSignal) {
       return response;
     } },
   });
-  return { db, download: storageReader(token, signal), signal };
+  return db;
+}
+
+export async function processorClient(signal: AbortSignal) {
+  const token = await accessToken();
+  const db = transport(token, signal);
+  // Recovery shares the original identity but not the expired processing budget.
+  // One short budget covers both failure recording and canonical status lookup.
+  return { db, download: storageReader(token, signal), signal,
+    recover: () => transport(token, AbortSignal.timeout(4000)) };
 }

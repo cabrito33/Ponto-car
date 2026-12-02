@@ -69,6 +69,42 @@ test('publishing preserves the entire source manifest', async () => {
   assert.equal(result.state, 'ready');
 });
 
+test('timeout recovery uses an independent transport before and after an uncertain finish', async () => {
+  for (const duringFinish of [false, true]) {
+    const f = await fixture();
+    const controller = new AbortController();
+    const original = f.runtime.db.rpc;
+    const recovery = { rpc: original };
+    f.runtime.signal = controller.signal;
+    f.runtime.recover = () => recovery;
+    f.runtime.db.rpc = async (name, args) => {
+      controller.signal.throwIfAborted();
+      const result = await original(name, args);
+      if (name === (duringFinish ? 'photo_finish' : 'photo_claim')) {
+        controller.abort();
+        if (duringFinish) controller.signal.throwIfAborted();
+      }
+      return result;
+    };
+    const result = await runOperation(f.runtime, f.initial);
+    assert.equal(result.state, duringFinish ? 'ready' : 'failed');
+    assert.equal(f.calls.includes('photo_fail'), !duringFinish);
+  }
+});
+
+test('a concurrent claim reports busy or returns the completed operation without hiding permission failures', async () => {
+  for (const state of ['processing', 'ready', 'forbidden']) {
+    const f = await fixture();
+    f.runtime.db.rpc = async name => {
+      if (name === 'photo_claim') return { data: null, error: { code: state === 'forbidden' ? '42501' : 'P0001', message: 'operation not available' } };
+      assert.equal(name, 'photo_status');
+      return { data: { ...f.initial, state, lease_until: new Date(Date.now() + 90000).toISOString() }, error: null };
+    };
+    if (state === 'ready') assert.equal((await runOperation(f.runtime, f.initial)).state, 'ready');
+    else await assert.rejects(runOperation(f.runtime, f.initial), { code: state === 'forbidden' ? 'forbidden' : 'busy' });
+  }
+});
+
 test('streamed bytes are capped without trusting Content-Length', async () => {
   let cancelled = false;
   const stream = new ReadableStream({ pull(controller) { controller.enqueue(new Uint8Array(4)); }, cancel() { cancelled = true; } });
@@ -186,6 +222,49 @@ test('diagnostic continuation preserves independent list cursors across HTTP pag
   assert.deepEqual(next.operations.map(o => o.id), [ops[2]]);
   assert.deepEqual(next.candidates.map(c => c.path), ['c']);
   assert.deepEqual(next.missing, []);
+});
+
+test('cleanup distinguishes infrastructure failures from ineligible objects', async () => {
+  for (const throws of [false, true]) {
+    const db = { rpc: async () => {
+      if (throws) throw Error('network unavailable');
+      return { data: null, error: { code: '503', message: 'unavailable' } };
+    } };
+    const outcomes = await executeControlledCleanup(db, () => assert.fail('must not delete'), [{ bucket: 'vehicle-staging', path: 'expired/original' }]);
+    assert.equal(outcomes[0].status, 'failed');
+  }
+});
+
+test('cleanup HTTP response preserves confirmed outcomes when the following dry-run fails', async () => {
+  const Module = require('node:module');
+  const load = Module._load;
+  let executions = 0;
+  const outcomes = [{ bucket: 'vehicle-staging', path: 'expired/original', status: 'completed' }];
+  const mocks = {
+    '@/lib/photos/contracts': require('../src/lib/photos/contracts.ts'),
+    '@/lib/photos/http': {
+      verifySameOrigin: () => {}, requireAdminApi: async () => ({}),
+      readJsonBody: async () => ({ confirm: true, items: outcomes }),
+      jsonOk: value => Response.json(value), jsonError: () => Response.json({}, { status: 500 }),
+    },
+    '@/lib/photos/processor-client': { processorClient: () => assert.fail('mock cleanup must not start worker') },
+    '@/lib/photos/reconcile': {
+      executeControlledCleanup: async () => { executions++; return outcomes; },
+      fetchReconcileReport: async () => { throw Error('diagnostic unavailable'); },
+    },
+  };
+  let POST;
+  try {
+    Module._load = function (name, ...args) { return mocks[name] ?? load.call(this, name, ...args); };
+    ({ POST } = require('../app/admin/reconciliacao/api/route.ts'));
+  } finally { Module._load = load; }
+  const response = await POST(new Request('http://localhost/admin/reconciliacao/api', { method: 'POST' }));
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.deepEqual(body.outcomes, outcomes);
+  assert.equal(body.report, null);
+  assert.match(body.reportError, /diagnóstico/);
+  assert.equal(executions, 1);
 });
 
 test('HTTP mutations require same-origin JSON and reject oversized bodies before processing', async () => {

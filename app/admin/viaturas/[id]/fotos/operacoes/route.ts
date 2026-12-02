@@ -30,7 +30,7 @@ export async function POST(
         return jsonOk({ operation: publicOperation(await lookupOperation(db, id, body)) });
 
       case 'process': {
-        const signal = AbortSignal.timeout(50_000);
+        const signal = AbortSignal.timeout(45_000);
         const result = await processPhotoOperation(
           db,
           id,

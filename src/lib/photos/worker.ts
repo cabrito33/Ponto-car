@@ -2,7 +2,7 @@ import { processPhoto, PHOTO_LIMITS, type PhotoVariant } from './process';
 import { manifest, operation, PhotoError, unwrap, type Operation, type PhotoDB, type Manifest } from './contracts';
 import { verifyBytes, type Download } from './bytes';
 
-type Runtime = { db: PhotoDB; download: Download; signal: AbortSignal };
+type Runtime = { db: PhotoDB; download: Download; signal: AbortSignal; recover?: () => PhotoDB };
 
 function describe({ width, height, sha256, bytes }: PhotoVariant) {
   return { width, height, sha256, size: bytes.length };
@@ -25,17 +25,25 @@ async function prepare(op: Operation, download: Download) {
   return { proof, gallery: variants.gallery.bytes, thumbnail: variants.thumbnail.bytes };
 }
 
-export async function runOperation({ db, download, signal }: Runtime, current: Operation): Promise<Operation> {
+export async function runOperation({ db, download, signal, recover = () => db }: Runtime, current: Operation): Promise<Operation> {
   if (current.state === 'ready' || (current.state === 'processing' && Date.parse(current.lease_until ?? '') > Date.now())) return current;
   const args = { p_operation: current.id };
   const read = (value: Parameters<typeof operation>[0]) => operation(value, current.id, current.vehicle_id);
-  const op = read(unwrap(await db.rpc('photo_claim', args)));
+  const claimed = await db.rpc('photo_claim', args);
+  if (claimed.error?.code === 'P0001' && claimed.error.message === 'operation not available') {
+    const latest = read(unwrap(await db.rpc('photo_status', args)));
+    if (latest.state === 'ready') return latest;
+    if (latest.state === 'processing' && Date.parse(latest.lease_until ?? '') > Date.now()) throw new PhotoError('busy');
+  }
+  const op = read(unwrap(claimed));
   if (op.state === 'ready') return op;
   if (op.state !== 'processing' || !op.gallery_path || !op.thumbnail_path) throw new PhotoError('conflict');
   const attempt = { ...args, p_generation: op.generation };
-  const status = async () => read(unwrap(await db.rpc('photo_status', args)));
+  let recovery: PhotoDB | undefined;
+  const recoveryDb = () => recovery ??= recover();
+  const status = async () => read(unwrap(await recoveryDb().rpc('photo_status', args)));
   const fail = async (reason: string) => {
-    try { return read(unwrap(await db.rpc('photo_fail', { ...attempt, p_reason: reason }))); }
+    try { return read(unwrap(await recoveryDb().rpc('photo_fail', { ...attempt, p_reason: reason }))); }
     catch { return status(); }
   };
   let proof: Manifest;

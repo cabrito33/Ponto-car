@@ -28,8 +28,14 @@ export async function POST(request: NextRequest) {
       () => processorClient(AbortSignal.timeout(45_000)),
       body.items,
     );
-    const report = await fetchReconcileReport(db);
-    return jsonOk({ outcomes, report });
+    // The cleanup has already run: a failed diagnostic must not erase its results.
+    try {
+      const report = await fetchReconcileReport(db);
+      return jsonOk({ outcomes, report });
+    } catch {
+      return jsonOk({ outcomes, report: null,
+        reportError: 'Os resultados da limpeza estão disponíveis, mas não foi possível atualizar o diagnóstico. Atualize a simulação.' });
+    }
   } catch (error) {
     return jsonError(error);
   }

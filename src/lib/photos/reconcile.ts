@@ -188,10 +188,14 @@ export async function executeControlledCleanup(
       outcomes.push({ bucket, path, status: 'failed', error: photoErrorMessage('timeout') });
       continue;
     }
-    const requested = await db.rpc('photo_cleanup_request', { p_bucket: bucket, p_path: path });
+    const requested = await db.rpc('photo_cleanup_request', { p_bucket: bucket, p_path: path })
+      .then(result => result, () => ({ data: null, error: { code: 'transport', message: '' } }));
     if (requested.error || !record(requested.data)) {
       let msg = 'O objeto mantém referências ativas, está no período de segurança de 24 horas ou já tem limpeza em curso.';
-      if (requested.error?.code === '42501') throw new PhotoError('forbidden');
+      if (!requested.error || !['P0001', '55P03', '55000'].includes(requested.error.code)) {
+        outcomes.push({ bucket, path, status: 'failed', error: photoErrorMessage(requested.error?.code === '42501' ? 'forbidden' : 'unavailable') });
+        continue;
+      }
       if (requested.error?.message === 'cleanup busy') msg = 'Já existe uma limpeza ativa para este objeto.';
       outcomes.push({ bucket, path, status: 'rejected', error: msg });
       continue;
