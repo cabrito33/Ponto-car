@@ -24,8 +24,10 @@ module.exports = async function photoHttp({ site, vehicle, cookie, admin, ok }) 
   const allocated = (await success(await post(reserve), 'reserve')).operation;
   assert.deepEqual((await success(await post(reserve), 'idempotent reserve')).operation, allocated);
   assert.equal((await post({ action: 'start', operationId, revision })).status, 404);
-  const original = await sharp({ create: { width: 800, height: 600, channels: 3, background: 'white' } }).jpeg().toBuffer();
-  ok(await admin.storage.from(allocated.upload.bucket).upload(allocated.upload.path, original, { upsert: false, contentType: 'image/jpeg' }));
+  // The maximum original goes directly to Storage, never in the Next POST body.
+  const original = await require('./photo-fixtures.cjs').twelveMiBPng();
+  assert.equal(original.length, 12 * 1024 * 1024);
+  ok(await admin.storage.from(allocated.upload.bucket).upload(allocated.upload.path, original, { upsert: false, contentType: 'image/png' }));
   assert.equal((await success(await post({ action: 'start', operationId, revision }), 'start')).operation.state, 'uploaded');
   const processed = await success(await post({ action: 'process', operationId, revision }), 'process');
   assert.equal(processed.operation.state, 'ready');
@@ -38,7 +40,7 @@ module.exports = async function photoHttp({ site, vehicle, cookie, admin, ok }) 
   await success(await post({ action: 'reserve', kind: 'publish', operationId: publishing, revision, imageId: allocated.image }), 'reserve publication');
   const published = await success(await post({ action: 'process', operationId: publishing, revision }), 'publish');
   const media = site + '/media/vehicles/' + vehicle + '/' + allocated.image + '.webp';
-  for (const [url, width] of [[media, 800], [media + '?thumb=1', 640]]) {
+  for (const [url, width] of [[media, 1920], [media + '?thumb=1', 640]]) {
     const response = await fetch(url);
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('content-type'), 'image/webp');

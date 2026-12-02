@@ -5,6 +5,14 @@ const ts = require('typescript');
 const sharp = require('sharp');
 require.extensions['.ts'] = (m,f) => m._compile(ts.transpileModule(fs.readFileSync(f,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,esModuleInterop:true}}).outputText,f);
 const {processPhoto} = require('../src/lib/photos/process.ts');
+test('a valid synthetic PNG exactly at 12 MiB is accepted and optimized', async () => {
+ const input = await require('./photo-fixtures.cjs').twelveMiBPng();
+ assert.equal(input.length, 12 * 1024 * 1024);
+ const out = await processPhoto(input, 'image/png');
+ assert.equal(out.gallery.width, 1920);
+ assert.equal(out.thumbnail.width, 640);
+ assert.ok(out.gallery.bytes.length < 4 * 1024 * 1024);
+});
 test('real JPEG orientation, stripped metadata and proportional WebP variants',async()=>{
  const input=await sharp({create:{width:2400,height:1200,channels:3,background:'#ab4352'}}).jpeg().withMetadata({orientation:6}).withExifMerge({IFD0:{Artist:'Technical fixture'},IFD3:{GPSLatitudeRef:'N',GPSLatitude:'0/1 0/1 0/1'}}).toBuffer();
  const out=await processPhoto(input,'image/jpeg');
