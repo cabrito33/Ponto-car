@@ -66,8 +66,8 @@ select is((select count(*) from public.crm_opportunities), 1::bigint, 'administr
 select is((select count(*) from public.crm_interactions), 1::bigint, 'administrador AAL2 lê interações');
 select is((select count(*) from public.crm_tasks), 1::bigint, 'administrador AAL2 lê tarefas');
 select ok((select count(*) >= 3 from public.crm_events), 'administrador AAL2 lê auditoria');
-select unlike((select string_agg(to_jsonb(e)::text, ' ') from public.crm_events e),
-              '%fictíci%', 'auditoria não replica conteúdos pessoais');
+select ok(not exists (select from public.crm_events e where to_jsonb(e)::text like '%fictíci%'),
+          'auditoria não replica conteúdos pessoais');
 select throws_ok($$insert into public.crm_contacts (name) values ('Fixture')$$,
                  '42501', null, 'escrita direta bloqueada mesmo em AAL2');
 select throws_ok($$update public.crm_opportunities set stage = 'won'$$,

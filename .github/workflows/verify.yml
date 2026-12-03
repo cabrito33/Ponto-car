@@ -85,7 +85,7 @@ jobs:
         run: |
           git diff --name-only HEAD^1 HEAD > /tmp/pontocar-changed-paths
           if grep -Eq '^supabase/migrations/[0-9]+_crm_model\.sql$' /tmp/pontocar-changed-paths &&
-             ! grep -Eqv '^([.]github/workflows/verify[.]yml|docs/fase-5-crm(-modelo)?[.]md|src/lib/supabase/database[.]types[.]ts|supabase/migrations/[0-9]+_crm_model[.]sql|supabase/tests/crm_authorization[.]sql)$' /tmp/pontocar-changed-paths; then
+             ! grep -Eqv '^([.]github/workflows/verify[.]yml|docs/fase-5-crm(-modelo)?[.]md|src/lib/supabase/database[.]types[.]ts|supabase/migrations/[0-9]+_crm_model[.]sql|supabase/tests/crm_authorization[.]sql|tests/supabase[.]integration[.]cjs)$' /tmp/pontocar-changed-paths; then
             echo 'browser=false' >> "$GITHUB_OUTPUT"
           else
             echo 'browser=true' >> "$GITHUB_OUTPUT"

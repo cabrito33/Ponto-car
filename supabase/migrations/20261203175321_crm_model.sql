@@ -232,8 +232,12 @@ $$;
 -- only possible from trusted SQL. No CRM mutation RPC is installed.
 create trigger crm_contact_revision before insert or update on public.crm_contacts
 for each row execute function private.advance_revision();
+create trigger crm_contact_updated before update on public.crm_contacts
+for each row execute function private.touch_updated();
 create trigger crm_opportunity_revision before insert or update on public.crm_opportunities
 for each row execute function private.advance_revision();
+create trigger crm_opportunity_updated before update on public.crm_opportunities
+for each row execute function private.touch_updated();
 create trigger crm_task_revision before insert or update on public.crm_tasks
 for each row execute function private.advance_revision();
 create trigger crm_test_drive_revision before insert or update on public.crm_test_drives

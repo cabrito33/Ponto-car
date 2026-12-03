@@ -52,6 +52,22 @@ test('fresh local stack: migrations, Data API, Storage, SSR catalogue and staff 
     users[role] = { email, password, client, id:user.id };
   }
   const admin = users.admin.client, staff = users.staff.client;
+  await t.test('CRM Data API denies visitor intake and AAL1 reads and writes', async () => {
+    sql("insert into public.crm_requests (kind, origin, entry_point, submitted_name, submitted_email) values ('general','site','contact','Fixture CRM','crm-api@example.invalid')");
+    try {
+      const request = { kind:'general', origin:'site', entry_point:'contact', submitted_name:'Fixture CRM', submitted_email:'crm-api@example.invalid' };
+      assert.equal((await visitor.from('crm_requests').select('id')).error?.code, '42501');
+      for (const client of [staff, admin, users.processor.client, users.publisher.client]) {
+        assert.deepEqual(ok(await client.from('crm_requests').select('id')), []);
+      }
+      for (const client of [visitor, staff, admin, users.processor.client, users.publisher.client]) {
+        assert.equal((await client.from('crm_requests').insert(request)).error?.code, '42501');
+      }
+      assert.equal(sql('select count(*) from public.crm_requests'), '1');
+    } finally {
+      sql("delete from public.crm_requests where submitted_email = 'crm-api@example.invalid'");
+    }
+  });
   const row = { id:randomUUID(), slug:'qa-' + randomUUID(), marca:'QA', modelo:'Fixture', ano:2000, mes:1,
     km:0, preco:0, historico_manutencao:'Resumo técnico QA', cor:'QA', segmento:'QA', portas:2, lugares:2, combustivel:'Gasolina', caixa:'Manual' };
   const archived = { ...row, id:randomUUID(), slug:'qa-' + randomUUID(), publication:'archived' };
