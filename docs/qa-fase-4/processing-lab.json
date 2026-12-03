@@ -1,0 +1,23 @@
+[
+  {
+    "style": "gradient",
+    "inputBytes": 204652,
+    "galleryBytes": 20490,
+    "thumbnailBytes": 4482,
+    "elapsedMs": 293
+  },
+  {
+    "style": "texture",
+    "inputBytes": 2885530,
+    "galleryBytes": 1033162,
+    "thumbnailBytes": 56018,
+    "elapsedMs": 649
+  },
+  {
+    "style": "noise",
+    "inputBytes": 3921516,
+    "galleryBytes": 1459206,
+    "thumbnailBytes": 96752,
+    "elapsedMs": 748
+  }
+]

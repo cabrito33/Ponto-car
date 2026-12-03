@@ -8,9 +8,9 @@ Criar uma conta Supabase Auth dedicada em cada ambiente isolado. Não atribuir p
 
 O operador deve gerar uma password aleatória num gestor de segredos, guardar email/password apenas nas variáveis server-side do ambiente correspondente e limitar quem as pode consultar. Não colar credenciais em SQL versionado, terminal partilhado, documentação ou logs. Configurar uma conta distinta para testes e Preview; não partilhar identidade com outro projeto.
 
-Rotação: provisionar a nova conta técnica, conceder associação privada, atualizar a configuração server-side e validar num ambiente isolado. Depois remover a associação da conta antiga, revogar sessões e desativar/remover a conta antiga. Tratar pedidos em curso como recuperáveis. Não manter membros antigos indefinidamente.
+Rotação: provisionar a nova conta técnica, conceder associação privada, atualizar a configuração server-side e validar num ambiente isolado. Antes de retirar a associação antiga, desativar a conta e qualquer perfil de funcionário que lhe tenha sido atribuído indevidamente. Revogar sessões e remover a associação privada; a ausência de perfil ativo deve ser confirmada pelo operador. Tratar pedidos em curso como recuperáveis. Não manter membros antigos indefinidamente.
 
-Revogação urgente: remover primeiro a associação privada, revogar sessões Auth e desativar a conta. Não confiar apenas no logout ou na expiração do JWT. As políticas verificam associação e sessão atuais. Suspender novos processamentos e investigar operações pendentes antes de reativar. A perda de identidade técnica não deve transformar falhas de acesso em permissões públicas.
+Revogação urgente: desativar a conta e qualquer perfil administrativo indevido antes de retirar a associação privada, revogar sessões Auth e remover a associação. Estas alterações podem ser agrupadas numa transação operacional quando apropriado; nunca deixar uma antiga conta técnica ativa com um perfil administrativo. Não confiar apenas na expiração do JWT. As políticas verificam associação e sessão atuais. Suspender novos processamentos e investigar operações pendentes antes de reativar. A perda de identidade técnica não deve transformar falhas de acesso em permissões públicas.
 
 ## Atores
 
@@ -23,6 +23,10 @@ O original de até 12 MiB vai do navegador diretamente ao bucket privado de stag
 ## Recuperação e limpeza
 
 Os objetos não são uma transação SQL. Uma falha após upload pode deixar objetos sem metadados; uma falha de resposta após commit pode ocultar um sucesso. Consultar sempre o estado do mesmo ID de operação antes de repetir ou compensar. Repetições não devem criar IDs diferentes automaticamente.
+
+O processamento HTTP tem orçamento de 45 segundos, dentro de uma rota configurada para 60 segundos. A recuperação dispõe de um transporte separado de até 4 segundos, com a mesma identidade técnica e autorização RLS. Antes de tentar finalizar, uma falha pode marcar a geração como falhada; depois de uma finalização de resultado incerto, apenas se consulta o estado canónico, sem apagar objetos nem presumir rollback. O lease de 90 segundos permite recuperar uma interrupção que impeça também esta consulta.
+
+A limpeza devolve resultados por objeto. Falhas de rede são identificadas como falhas técnicas, não como prova de que o objeto tem referências. Se a atualização do diagnóstico falhar depois de uma limpeza, a resposta conserva os resultados e informa que é necessário atualizar a simulação; não repete a eliminação para reconstruir o relatório.
 
 A limpeza começa por dry-run. Um período mínimo de 24 horas protege operações recentes. Antes de apagar, reclamar o candidato transacionalmente, impedir referências futuras e revalidar. Remover bytes exclusivamente pela Storage API; nunca apagar linhas de storage.objects por SQL. Preservar erros e permitir nova tentativa. Não ativar cron nem limpeza automática em produção.
 

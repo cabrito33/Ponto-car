@@ -100,7 +100,15 @@ Estimativas de custo serão calculadas com tamanhos medidos: inventário × foto
 
 ## Limites e estado real
 
-Não houve alterações de código de produto, dependências, migrations ou infraestrutura remota. Não foram executados novos testes de implementação. Codex Security apenas validou o alvo local; ainda não há relatório de segurança. Context7 foi usado para Sharp e Supabase. Superpowers foi encontrado no cache local e o seu fluxo requer aprovação do desenho antes de implementação. MFA TOTP/AAL2 continua obrigatório antes do lançamento comercial.
+O desenho foi aprovado no commit `e0362a9`. A implementação inclui a migration incremental `20261126201149_photo_lifecycle.sql`, processamento Sharp, RPCs e políticas restritas, rotas HTTP autenticadas, entrega privada de variantes e reconciliação controlada. O gestor administrativo e os testes finais da interface continuam em revisão; a Fase 4 ainda não está concluída.
+
+Verificação confirmada em 02/12/2026: a [CI do commit `3c3baf9`](https://github.com/cabrito33/Ponto-car/actions/runs/46909355336) passou os jobs `verify` e `database`: instalação determinística, ESLint, typegen/TypeScript, 32 testes unitários, build, 2 smoke tests HTTP e ambas as auditorias npm. O ambiente Supabase descartável executou migrations, advisors de segurança ("No issues found"), comparação dos tipos gerados e 8 testes de integração, sem falhas nem testes ignorados. A suíte inclui os cenários internos de Auth, RLS, Storage e rotas HTTP de fotografias; o número de testes de topo não representa o número de asserções.
+
+Depois dessa CI foram corrigidos três problemas da revisão do backend: recuperação com transporte independente após timeout, resposta de processamento ocupado perante uma reclamação concorrente, e preservação dos resultados de limpeza quando o diagnóstico seguinte falha. Os 15 testes locais do servidor e o ESLint passaram após estas correções. Não extrapolar a CI anterior para o código ainda não enviado ou para a interface em curso.
+
+A [CI do commit `95c8993`](https://github.com/cabrito33/Ponto-car/actions/runs/46975547654), concluída em 02/12/2026 e confirmada em 03/12/2026, aprovou também estas correções e o original sintético com exatamente 12 MiB: 37 testes unitários, 2 smoke tests e 8 testes de integração passaram. O teste HTTP enviou os 12 MiB diretamente ao Storage e confirmou as variantes produzidas. Isto comprova a arquitetura na pilha descartável; não constitui medição da latência ou memória numa função Vercel real.
+
+Permanecem pendentes a validação final do gestor em navegador, a revisão de segurança completa do estado final, capturas e repetição da CI sobre a entrega integral. Codex Security está em curso, sem conclusão de segurança emitida. Context7 foi consultado para Sharp e Supabase. Não foram alterados recursos Supabase remotos, domínio ou produção. MFA TOTP/AAL2 continua obrigatório antes do lançamento comercial.
 
 ## Fontes consultadas
 

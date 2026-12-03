@@ -43,3 +43,18 @@ Rever definições de email, recuperação de conta, políticas de retenção, b
 Documentação oficial consultada para esta implementação. [SSR e cookies no Next.js](https://supabase.com/docs/guides/auth/server-side/nextjs), [Data API](https://supabase.com/docs/guides/api/securing-your-api), [Storage e controlo de acesso](https://supabase.com/docs/guides/storage/security/access-control), [changelog Supabase](https://supabase.com/changelog).
 
 A Fase 3 acrescenta uma migration incremental para gestão transacional e auditoria. Confirmar o limite de login em Auth e rever o requisito de MFA antes de disponibilizar o painel comercial. [Operação da Fase 3](fase-3-admin.md)
+
+## Identidade de processamento — Fase 4
+
+Não aplicar estes passos a um projeto comercial durante a validação desta PR. No ambiente descartável, os testes provisionam a identidade automaticamente; num futuro Preview dedicado, cabe ao operador confirmar o projeto e executar o provisionamento.
+
+1. Aplicar todas as migrations, incluindo photo_lifecycle, e manter o esquema private fora dos esquemas Data API.
+2. Criar uma conta Auth técnica dedicada, com palavra-passe aleatória guardada num gestor de segredos. Não criar perfil staff_profiles para essa conta e não lhe atribuir função admin.
+3. Confirmar o UUID da conta e inserir exclusivamente esse UUID em private.photo_processors(user_id) através do operador da base. A tabela não tem permissões de escrita para clientes.
+4. Configurar PHOTO_PROCESSOR_EMAIL e PHOTO_PROCESSOR_PASSWORD apenas nas variáveis do servidor do ambiente correto. Não usar prefixo NEXT_PUBLIC, não guardar os valores em ficheiros versionados nem em comandos que os imprimam. Usar a publishable key do próprio projeto; não usar service_role na aplicação.
+5. Executar os testes de privilégios negativos e o upload/publicação/retirada num ambiente isolado. Confirmar que um funcionário comum, um administrador humano e a identidade técnica têm âmbitos diferentes.
+6. Verificar os limites Auth do projeto para o login técnico. O cliente do servidor agrega logins concorrentes e usa cache temporária de token; falhas de configuração devem permanecer fechadas, sem fallback privilegiado.
+
+Para revogação/rotação, consultar [Storage lifecycle](storage-lifecycle.md). Retirar membership técnico e revogar sessões antes de abandonar uma credencial. A atualização de configuração remota deve ser autorizada separadamente; não foi executada durante esta implementação.
+
+A migration retira a visibilidade das imagens legacy. Antes de futura migração comercial, inventariar os objetos existentes e planear reprocessamento e validação visual. Não promover automaticamente fotografias antigas a conteúdo validado.

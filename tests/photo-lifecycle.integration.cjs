@@ -43,7 +43,7 @@ module.exports = async function photoLifecycle({ row, users, visitor, ok, sql, c
   assert.equal(ok(await retiredToken.rpc('is_catalog_admin')), true);
   ok(await retiring.auth.signOut({ scope: 'local' }));
   assert.equal(ok(await retiredToken.rpc('is_catalog_admin')), false, 'logged-out JWT cannot retain administrative authority');
-  assert.ok((await retiredToken.rpc('photo_start', { p_operation: retiringOp.id, p_revision: await revision() })).error);
+  assert.equal((await retiredToken.rpc('photo_start', { p_operation: retiringOp.id, p_revision: await revision() })).error?.code, '42501');
   assert.ok((await write(retiredToken, retiringOp.source_bucket, retiringOp.source_path)).error);
   assert.ok((await retiredToken.from('vehicles').insert({ ...row, id: randomUUID(), slug: randomUUID() })).error);
   await call(admin, 'cancel', { p_operation: retiringOp.id });

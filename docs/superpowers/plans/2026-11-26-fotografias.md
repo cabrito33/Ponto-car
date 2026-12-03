@@ -18,16 +18,16 @@ No remote infrastructure or production mutation, no service_role app use, no mer
 - Technical identity cannot read/write staff, vehicles or arbitrary objects.
 
 ## Task 1: Database lifecycle
-- [ ] Inspect migrations/tests. Write integration assertions for human/admin/worker negative rights, operation generation and replay, concurrent photo ordering.
-- [ ] Create incremental migration with Supabase CLI: private processor membership, public photo operations with restricted grants/RLS, lifecycle RPCs and Storage policies. Preserve existing images privately until reprocessed. Add image audit/revision triggers. Finalization records original requester and technical executor separately.
-- [ ] Establish and document precise RPC interfaces for reserve, claim, finalize, publication, gallery metadata, removal and cleanup. Worker only operates authorized bounded paths, no overwrite. Revalidate human active inside every worker-sensitive transition.
-- [ ] Validate migration in disposable stack when available; never hosted. Report unexecuted tests. Commit and review.
+- [x] Inspect migrations/tests. Write integration assertions for human/admin/worker negative rights, operation generation and replay, concurrent photo ordering.
+- [x] Create incremental migration with Supabase CLI: private processor membership, public photo operations with restricted grants/RLS, lifecycle RPCs and Storage policies. Preserve existing images privately until reprocessed. Add image audit/revision triggers. Finalization records original requester and technical executor separately.
+- [x] Establish and document precise RPC interfaces for reserve, claim, finalize, publication, gallery metadata, removal and cleanup. Worker only operates authorized bounded paths, no overwrite. Revalidate human active inside every worker-sensitive transition.
+- [x] Validate migration in disposable stack when available; never hosted. Report unexecuted tests. Commit and review.
 
 ## Task 2: Processing and HTTP lifecycle
-- [ ] Write failing tests for true formats, corruption, animations, size, orientation, metadata, output proportions and byte limits.
-- [ ] Implement src/lib/photos processing/client/lifecycle modules and authenticated routes. SSR human session reserves operations; dedicated worker login is server-only; no body accepts originals. Idempotent recoverable storage actions, hash confirmation and bounded leases.
-- [ ] Implement controlled dry-run reconciliation using Storage API with transactional cleanup claims; no cron. Test failures and retries.
-- [ ] Typegen and tests; commit and review.
+- [x] Write failing tests for true formats, corruption, animations, size, orientation, metadata, output proportions and byte limits.
+- [x] Implement src/lib/photos processing/client/lifecycle modules and authenticated routes. SSR human session reserves operations; dedicated worker login is server-only; no body accepts originals. Idempotent recoverable storage actions, hash confirmation and bounded leases.
+- [x] Implement controlled dry-run reconciliation using Storage API with transactional cleanup claims; no cron. Test failures and retries.
+- [x] Typegen and tests; commit and review.
 
 ## Task 3: Interfaces
 - [ ] Implement photo manager integrated into existing editor: real progress, retry/cancel, accessible reorder, primary/alt, publish/remove, pending/error states. Preserve unsaved editor state.
