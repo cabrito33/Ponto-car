@@ -60,8 +60,10 @@ test('fresh local stack: migrations, Data API, Storage, SSR catalogue and staff 
     try {
       const request = { kind:'general', origin:'site', entry_point:'contact', submitted_name:'Fixture CRM', submitted_email:'crm-api@example.invalid' };
       assert.equal((await visitor.from('crm_requests').select('id')).error?.code, '42501');
+      assert.equal((await visitor.rpc('crm_find_contacts', { p_email:request.submitted_email, p_phone:null })).error?.code, '42501');
       for (const client of [staff, admin, users.processor.client, users.publisher.client]) {
         assert.deepEqual(ok(await client.from('crm_requests').select('id')), []);
+        assert.equal((await client.rpc('crm_find_contacts', { p_email:request.submitted_email, p_phone:null })).error?.code, '42501');
       }
       for (const client of [visitor, staff, admin, users.processor.client, users.publisher.client]) {
         assert.equal((await client.from('crm_requests').insert(request)).error?.code, '42501');

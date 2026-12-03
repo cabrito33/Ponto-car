@@ -41,14 +41,14 @@ isOneToOne: false
                   ]
                 },"crm_events": {
                   Row: {
-                    "action": string,"actor_id": string | null,"contact_id": string | null,"entity": string,"entity_id": string,"from_stage": string | null,"id": string,"occurred_at": string,"opportunity_id": string | null,"request_id": string | null,"to_stage": string | null
+                    "action": string,"actor_id": string | null,"contact_id": string | null,"entity": string,"entity_id": string,"from_stage": string | null,"id": string,"occurred_at": string,"opportunity_id": string | null,"request_id": string | null,"shared_channel_confirmed": boolean,"to_stage": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "action": string,"actor_id"?: string | null,"contact_id"?: string | null,"entity": string,"entity_id": string,"from_stage"?: string | null,"id"?: string,"occurred_at"?: string,"opportunity_id"?: string | null,"request_id"?: string | null,"to_stage"?: string | null
+                    "action": string,"actor_id"?: string | null,"contact_id"?: string | null,"entity": string,"entity_id": string,"from_stage"?: string | null,"id"?: string,"occurred_at"?: string,"opportunity_id"?: string | null,"request_id"?: string | null,"shared_channel_confirmed"?: boolean,"to_stage"?: string | null
                   }
                   Update: {
-                    "action"?: string,"actor_id"?: string | null,"contact_id"?: string | null,"entity"?: string,"entity_id"?: string,"from_stage"?: string | null,"id"?: string,"occurred_at"?: string,"opportunity_id"?: string | null,"request_id"?: string | null,"to_stage"?: string | null
+                    "action"?: string,"actor_id"?: string | null,"contact_id"?: string | null,"entity"?: string,"entity_id"?: string,"from_stage"?: string | null,"id"?: string,"occurred_at"?: string,"opportunity_id"?: string | null,"request_id"?: string | null,"shared_channel_confirmed"?: boolean,"to_stage"?: string | null
                   }
                   Relationships: [
                     {
@@ -369,6 +369,24 @@ isOneToOne: false
           Functions: {
             "activity_actor_name":
 { Args: { "activity": Omit<Database["public"]['Tables']["vehicle_activity"]['Row'], Database["public"]['Tables']["vehicle_activity"]['ComputedFields']> }; Returns: string
+                           },
+"crm_accept_request":
+{ Args: { "p_allow_shared": boolean,"p_contact_id": string,"p_opportunity_id": string,"p_request_id": string }; Returns: Json
+                           },
+"crm_create_manual":
+{ Args: { "p_allow_shared": boolean,"p_email": string,"p_name": string,"p_operation_id": string,"p_origin": string,"p_phone": string,"p_vehicle_id": string }; Returns: Json
+                           },
+"crm_edit_contact":
+{ Args: { "p_allow_shared": boolean,"p_contact_id": string,"p_email": string,"p_expected_revision": number,"p_name": string,"p_phone": string }; Returns: number
+                           },
+"crm_edit_opportunity":
+{ Args: { "p_expected_revision": number,"p_opportunity_id": string,"p_owner_id": string,"p_vehicle_id": string }; Returns: number
+                           },
+"crm_find_contacts":
+{ Args: { "p_email": string,"p_phone": string }; Returns: Json
+                           },
+"crm_reject_request":
+{ Args: { "p_request_id": string }; Returns: string
                            },
 "inventory_totals":
 { Args: Record<PropertyKey, never>; Returns: Json
