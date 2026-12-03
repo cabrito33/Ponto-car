@@ -359,7 +359,9 @@
 .admin-reconcile .admin-row,
 .admin-reconcile .admin-row > * {
   min-width: 0;
+  max-width: 100%;
 }
+.admin-reconcile,
 .admin-reconcile .admin-row,
 .admin-reconcile code {
   overflow-wrap: anywhere;
