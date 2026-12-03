@@ -81,6 +81,13 @@ insert into public.crm_requests (id,kind,origin,entry_point,submitted_name,submi
  ('54000000-0000-4000-8000-000000000003','general','site','contact','Novo QA','novo@example.test','Novo pedido');
 insert into public.crm_trade_ins (request_id,make,model,year,mileage_km)
 values ('54000000-0000-4000-8000-000000000002','Marca QA','Modelo QA',2020,5000);
+insert into public.vehicles (id,slug,marca,modelo,ano,mes,km,preco,combustivel,caixa,cor,segmento,portas,lugares)
+values ('55000000-0000-4000-8000-000000000001','crm-ops-fixture','Marca','Modelo',2020,1,1,1,'Gasolina','Manual','QA','QA',4,4);
+insert into public.crm_requests (id,kind,origin,entry_point,submitted_name,submitted_email,vehicle_id,vehicle_label)
+values ('54000000-0000-4000-8000-000000000004','test_drive','site','vehicle','Pessoa QA','ana@example.test',
+  '55000000-0000-4000-8000-000000000001','Marca Modelo 2020');
+insert into public.crm_test_drives (request_id,preferred_from,preferred_until)
+values ('54000000-0000-4000-8000-000000000004',now()+interval '1 day',now()+interval '2 days');
 insert into private.crm_request_holds (request_id,case_ref,review_at)
 values ('54000000-0000-4000-8000-000000000002','QA',now());
 insert into private.crm_contact_holds (contact_id,case_ref,review_at)
@@ -95,12 +102,33 @@ select throws_ok($$select public.crm_reject_request('54000000-0000-4000-8000-000
 reset role;
 delete from private.crm_request_holds;
 delete from private.crm_contact_holds;
+
+create function pg_temp.crm_fail_task() returns trigger language plpgsql as $$
+begin
+  raise check_violation using message = 'fixture: falha depois da interação inicial';
+end;
+$$;
+create trigger crm_fail_task before insert on public.crm_tasks for each row execute function pg_temp.crm_fail_task();
+set local role authenticated;
+select throws_ok($$select public.crm_accept_request('54000000-0000-4000-8000-000000000003',null,null,false)$$,
+  '23514', 'fixture: falha depois da interação inicial', 'falha tardia reverte toda a triagem');
+select is((select count(*) from public.crm_contacts), 2::bigint, 'falha tardia não deixa contacto');
+select is((select count(*) from public.crm_opportunities), 2::bigint, 'falha tardia não deixa oportunidade');
+select is((select count(*) from public.crm_interactions), 0::bigint, 'falha tardia não deixa interação');
+select ok((select status = 'pending' and message = 'Novo pedido'
+           from public.crm_requests where id = '54000000-0000-4000-8000-000000000003'), 'falha tardia conserva pedido por triar');
+reset role;
+drop trigger crm_fail_task on public.crm_tasks;
 set local role authenticated;
 
 select throws_ok($$select public.crm_accept_request('54000000-0000-4000-8000-000000000001',
           (current_setting('crm_test.created')::jsonb->>'contact_id')::uuid,
           (current_setting('crm_test.other')::jsonb->>'opportunity_id')::uuid,false)$$,
           '23514', null, 'não associa oportunidade de outro contacto');
+select throws_ok($$select public.crm_accept_request('54000000-0000-4000-8000-000000000004',
+          (current_setting('crm_test.created')::jsonb->>'contact_id')::uuid,
+          (current_setting('crm_test.created')::jsonb->>'opportunity_id')::uuid,false)$$,
+          '23514', null, 'não associa pedido a oportunidade com viatura incompatível');
 select is(public.crm_accept_request('54000000-0000-4000-8000-000000000001',
           (current_setting('crm_test.created')::jsonb->>'contact_id')::uuid,
           (current_setting('crm_test.created')::jsonb->>'opportunity_id')::uuid,false),
@@ -123,6 +151,11 @@ select is(public.crm_reject_request('54000000-0000-4000-8000-000000000002'),
 select ok((select status = 'rejected' and num_nonnulls(submitted_name, submitted_email, submitted_phone, message) = 0
            from public.crm_requests where id = '54000000-0000-4000-8000-000000000002'), 'rejeição limpa os dados submetidos');
 select is((select count(*) from public.crm_trade_ins), 0::bigint, 'rejeição elimina detalhe de retoma');
+select is(public.crm_reject_request('54000000-0000-4000-8000-000000000004'),
+          '54000000-0000-4000-8000-000000000004'::uuid, 'rejeita pedido de test-drive');
+select is((select count(*) from public.crm_test_drives), 0::bigint, 'rejeição elimina janela e detalhes de test-drive');
+select is((select count(*) from public.crm_events where shared_channel_confirmed), 1::bigint,
+          'canal partilhado auditado sem copiar o canal');
 select ok(public.crm_accept_request('54000000-0000-4000-8000-000000000003',null,null,false) ? 'contact_id',
           'aceitação pode criar contacto e oportunidade');
 select is((select count(*) from public.crm_contacts), 3::bigint, 'aceitação criou apenas um contacto novo');

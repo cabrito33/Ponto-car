@@ -1,0 +1,20 @@
+# Ponto Car · Fase 5B.2A · Operações comerciais SQL
+
+A migration `20261203181124_crm_operations.sql` complementa o [modelo CRM](fase-5-crm-modelo.md). As RPCs exigem administrador ativo, sessão própria válida e AAL2 no JWT e na sessão. Funcionários, visitantes, administradores em AAL1 ou revogados e as duas identidades de fotografias continuam sem acesso. A Data API mantém a leitura autorizada da fase anterior e bloqueia INSERT, UPDATE e DELETE diretos.
+
+| RPC | Contrato |
+| --- | --- |
+| `crm_create_manual` | Recebe o UUID da operação e os dados do contacto, da origem e da eventual viatura. Grava pelo menos um canal e uma oportunidade. Devolve `contact_id` e `opportunity_id`. O mesmo administrador deve reutilizar o UUID após uma falha de rede. Uma repetição com os mesmos dados normalizados devolve os IDs enquanto os registos existirem. A mesma chave com dados diferentes dá `23505`. |
+| `crm_find_contacts` | Recebe email e/ou telefone. Devolve até 25 candidatos com ID, nome e indicadores dos canais coincidentes. Oculta contactos sob conservação. O telefone deve incluir o prefixo internacional. O email conserva a caixa da parte local para entrega e a pesquisa compara sem distinguir caixa. |
+| `crm_accept_request` | Sem IDs selecionados, cria contacto e oportunidade. Com contacto selecionado, exige pelo menos um canal coincidente. Uma oportunidade existente exige também seleção explícita do seu contacto, estado aberto e compatibilidade com a viatura do pedido. A operação limpa a cópia do pedido, guarda o texto útil na interação inicial e cria uma tarefa para o administrador que fez a triagem, com vencimento em 24 horas. Repetir para os mesmos alvos devolve os IDs sem escrever novamente. |
+| `crm_reject_request` | Resolve o pedido pendente, retira nome, canais e mensagem, elimina os detalhes de retoma/test-drive e devolve o ID do pedido. Repetições de uma rejeição devolvem o mesmo ID. Um pedido aceite não pode ser rejeitado. |
+| `crm_edit_contact` | Substitui o nome e os canais editáveis (até um email e um telefone) mediante revisão esperada e devolve a nova revisão. Exige pelo menos um canal. |
+| `crm_edit_opportunity` | Altera responsável e viatura numa oportunidade aberta, mediante revisão esperada. Mantém cliente, origem e estado. Não permite desligar ou trocar uma viatura se entrar em conflito com um pedido aceite. Devolve a nova revisão. |
+
+Quando um canal pertence a outro contacto, criar um contacto ou adicionar esse canal exige confirmação explícita de partilha. A confirmação fica na auditoria sem copiar o valor do canal. Não há fusão automática. A triagem não copia canais submetidos para um contacto existente. Os recibos privados da criação guardam um HMAC do comando e referências aos registos, sem guardar nome, email ou telefone em claro.
+
+As escritas decorrem em READ COMMITTED e são serializadas por um bloqueio transacional comum do CRM, adequado ao volume inicial do stand. Confirmam AAL2 antes de escrever e antes de devolver, mantendo bloqueios partilhados sobre conta, sessão, perfil e lista das identidades técnicas. Revogação e escrita são ordenadas pela aquisição desses bloqueios. As marcações de conservação são verificadas sem corrida com a sua alteração. A autoria vem da sessão. Erros em qualquer passo revertem o comando inteiro.
+
+Uma revisão desatualizada devolve `40001`; recarregar e reconciliar os dados antes de repetir. `42501` indica falta de autorização, `23514` dados ou relação inválida e `55000` estado incompatível ou conservação. Uma segunda tentativa de triagem com alvo incompatível falha. A política completa de restrição dos dados na leitura administrativa direta, a entrada pública, a interface TOTP, as demais transições comerciais e a gestão de tarefas/test-drives ficam para etapas seguintes.
+
+[Funções no Supabase](https://supabase.com/docs/guides/database/functions) · [Sessões do Supabase Auth](https://supabase.com/docs/guides/auth/sessions) · [Bloqueios do PostgreSQL](https://www.postgresql.org/docs/17/explicit-locking.html)

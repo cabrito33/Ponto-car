@@ -52,6 +52,9 @@ test('fresh local stack: migrations, Data API, Storage, SSR catalogue and staff 
     users[role] = { email, password, client, id:user.id };
   }
   const admin = users.admin.client, staff = users.staff.client;
+  await t.test('CRM PostgreSQL concurrent triage, duplicate creation and revocation', async () => {
+    await require('./crm-concurrency.cjs')({ container, sql });
+  });
   await t.test('CRM Data API denies visitor intake and AAL1 reads and writes', async () => {
     sql("insert into public.crm_requests (kind, origin, entry_point, submitted_name, submitted_email) values ('general','site','contact','Fixture CRM','crm-api@example.invalid')");
     try {

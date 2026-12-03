@@ -1,0 +1,134 @@
+const assert = require('node:assert/strict');
+const { spawn } = require('node:child_process');
+const { randomUUID } = require('node:crypto');
+const { createInterface } = require('node:readline');
+const { setTimeout: delay } = require('node:timers/promises');
+
+module.exports = async function assertCrmConcurrency({ container, sql }) {
+  const actor = randomUUID();
+  const session = randomUUID();
+  const request = randomUUID();
+  const requestEmail = 'triage-' + request + '@example.invalid';
+  const sharedEmail = 'creation-' + request + '@example.invalid';
+  const revokedEmail = 'revoked-' + request + '@example.invalid';
+  const claims = JSON.stringify({ sub: actor, session_id: session, role: 'authenticated', aal: 'aal2' });
+  const commands = [];
+  const triage = "select public.crm_accept_request('" + request + "',null,null,false)";
+  const create = email => "select public.crm_create_manual('" + randomUUID() +
+    "','Fixture de concorrência','" + email + "',null,'phone',null,false)";
+
+  function connection(name, statement, { administrator = true, hold = false } = {}) {
+    const tag = 'crm-' + name + '-' + request;
+    const child = spawn('docker', ['exec', '-i', container, 'psql', '-qAtX', '-U', 'postgres',
+      '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=verbose']);
+    let stderr = '';
+    const rows = [];
+    child.stderr.setEncoding('utf8').on('data', chunk => { stderr += chunk; });
+    const output = createInterface({ input: child.stdout });
+    let signalReady;
+    const ready = new Promise(resolve => { signalReady = resolve; });
+    output.on('line', line => {
+      if (line === 'crm-ready') signalReady();
+      else rows.push(line);
+    });
+    const done = new Promise((resolve, reject) => {
+      child.once('error', reject);
+      child.once('close', code => {
+        output.close();
+        resolve({ code, stderr, rows });
+      });
+    });
+    child.stdin.on('error', () => {}); // The process may exit on a deliberate SQL error.
+    const handle = {
+      tag, done, child,
+      async ready() {
+        await Promise.race([ready, done.then(result => {
+          assert.fail('connection exited before barrier: ' + result.stderr);
+        })]);
+      },
+      finish(command) { if (!child.stdin.destroyed && !child.stdin.writableEnded) child.stdin.end(command + ';\n'); }
+    };
+    commands.push(handle);
+    const lines = [
+      "set application_name = '" + tag + "';",
+      'begin;',
+      "set local statement_timeout = '15s';",
+      "set local idle_in_transaction_session_timeout = '25s';",
+      ...(administrator ? ['set local role authenticated;', "set local request.jwt.claims = '" + claims + "';"] : []),
+      statement + ';',
+      '\\echo crm-ready',
+      ''
+    ].join('\n');
+    if (hold) child.stdin.write(lines);
+    else child.stdin.end(lines + 'commit;\n');
+    return handle;
+  }
+
+  async function waiting(handle) {
+    for (let attempt = 0; attempt < 75; attempt++) {
+      if (sql("select count(*) from pg_stat_activity where application_name='" +
+          handle.tag + "' and wait_event_type='Lock'") === '1') return;
+      if (handle.child.exitCode !== null) assert.fail((await handle.done).stderr || 'command did not wait for a lock');
+      await delay(65);
+    }
+    assert.fail('command never waited for a lock');
+  }
+
+  function unavailable(statement) {
+    sql("do $$ begin " + statement +
+      "; raise exception 'expected a held lock'; exception when lock_not_available then null; end $$");
+  }
+
+  sql("insert into auth.users(id,email) values ('" + actor + "','crm-race-" + actor + "@example.invalid');" +
+      "insert into public.staff_profiles(id,name,role,active) values ('" + actor + "','Fixture CRM','admin',true);" +
+      "insert into auth.sessions(id,user_id,aal) values ('" + session + "','" + actor + "','aal2');" +
+      "insert into public.crm_requests(id,kind,origin,entry_point,submitted_name,submitted_email) values ('" + request +
+      "','general','site','contact','Fixture CRM','" + requestEmail + "')");
+  try {
+    const first = connection('triage-first', triage, { hold: true });
+    await first.ready();
+    for (const [table, id] of [['auth.users', actor], ['auth.sessions', session], ['public.staff_profiles', actor]]) {
+      unavailable("perform 1 from " + table + " where id='" + id + "' for no key update nowait");
+    }
+    unavailable('lock table private.photo_processors in row exclusive mode nowait');
+    unavailable('lock table private.crm_request_holds in row exclusive mode nowait');
+    const retry = connection('triage-retry', triage);
+    await waiting(retry);
+    first.finish('commit');
+    const [accepted, replay] = await Promise.all([first.done, retry.done]);
+    assert.equal(accepted.code, 0, accepted.stderr);
+    assert.equal(replay.code, 0, replay.stderr);
+    assert.deepEqual(JSON.parse(accepted.rows[0]), JSON.parse(replay.rows[0]));
+    assert.equal(sql("select count(*) from public.crm_interactions where request_id='" + request + "'"), '1');
+    assert.equal(sql("select count(*) from public.crm_tasks t join public.crm_requests r on r.opportunity_id=t.opportunity_id where r.id='" + request + "'"), '1');
+
+    const createFirst = connection('create-first', create(sharedEmail), { hold: true });
+    await createFirst.ready();
+    const createSecond = connection('create-second', create(sharedEmail));
+    await waiting(createSecond);
+    createFirst.finish('commit');
+    assert.equal((await createFirst.done).code, 0);
+    const duplicate = await createSecond.done;
+    assert.notEqual(duplicate.code, 0);
+    assert.match(duplicate.stderr, /23505/);
+    assert.equal(sql("select count(*) from public.crm_contact_points where normalized_value='" + sharedEmail + "'"), '1');
+
+    const revoke = connection('revoke', "delete from auth.sessions where id='" + session + "'",
+      { administrator: false, hold: true });
+    await revoke.ready();
+    const blocked = connection('after-revocation', create(revokedEmail));
+    await waiting(blocked);
+    revoke.finish('commit');
+    assert.equal((await revoke.done).code, 0);
+    const revoked = await blocked.done;
+    assert.notEqual(revoked.code, 0);
+    assert.match(revoked.stderr, /42501/);
+    assert.equal(sql("select count(*) from public.crm_contact_points where normalized_value='" + revokedEmail + "'"), '0');
+  } finally {
+    for (const command of commands) command.finish('rollback');
+    await Promise.allSettled(commands.map(command => command.done));
+    sql("delete from public.crm_contacts where id in (select contact_id from public.crm_contact_points" +
+      " where normalized_value in ('" + requestEmail + "','" + sharedEmail + "','" + revokedEmail + "'));" +
+      "delete from public.crm_requests where id='" + request + "'; delete from auth.users where id='" + actor + "'");
+  }
+};
