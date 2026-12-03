@@ -33,6 +33,20 @@ module.exports = async function photoLifecycle({ row, users, visitor, ok, sql, c
   assert.ok((await worker.from('staff_profiles').select('id')).error);
   assert.ok((await worker.from('vehicles').insert({ ...row, id: randomUUID(), slug: randomUUID() })).error);
   assert.ok((await worker.from('features').insert({ name: randomUUID() })).error);
+  // Keep the access token after logout and use it directly, bypassing the UI/SSR.
+  const retiring = makeClient();
+  const loggedIn = ok(await retiring.auth.signInWithPassword({ email: human.email, password: human.password }));
+  const retiredToken = makeClient(loggedIn.session.access_token);
+  const retiringOp = await call(retiring, 'request', {
+    p_operation: randomUUID(), p_vehicle: row.id, p_revision: await revision(), p_kind: 'upload',
+  });
+  assert.equal(ok(await retiredToken.rpc('is_catalog_admin')), true);
+  ok(await retiring.auth.signOut({ scope: 'local' }));
+  assert.equal(ok(await retiredToken.rpc('is_catalog_admin')), false, 'logged-out JWT cannot retain administrative authority');
+  assert.ok((await retiredToken.rpc('photo_start', { p_operation: retiringOp.id, p_revision: await revision() })).error);
+  assert.ok((await write(retiredToken, retiringOp.source_bucket, retiringOp.source_path)).error);
+  assert.ok((await retiredToken.from('vehicles').insert({ ...row, id: randomUUID(), slug: randomUUID() })).error);
+  await call(admin, 'cancel', { p_operation: retiringOp.id });
   const op = await reserve();
   assert.equal(op.requester, human.id);
   const replay = await call(admin, 'request', { p_operation: op.id, p_vehicle: row.id, p_revision: 0, p_kind: 'upload' });
@@ -149,7 +163,9 @@ module.exports = async function photoLifecycle({ row, users, visitor, ok, sql, c
   const dry = await call(admin, 'reconcile', { p_limit: 100 });
   const pagination = require('node:fs').readFileSync(require.resolve('./photo-reconcile-pagination.sql'), 'utf8');
   assert.match(human.id, /^[a-f0-9-]{36}$/);
-  sql("begin; select set_config('request.jwt.claims','" + JSON.stringify({ sub: human.id, role: 'authenticated' }) + "',true);" + pagination + '; rollback;');
+  const humanSession = ok(await admin.auth.getSession()).session;
+  const { session_id: humanSessionId } = JSON.parse(Buffer.from(humanSession.access_token.split('.')[1], 'base64url').toString());
+  sql("begin; select set_config('request.jwt.claims','" + JSON.stringify({ sub: human.id, session_id: humanSessionId, role: 'authenticated' }) + "',true);" + pagination + '; rollback;');
   assert.ok(dry.candidates.some(c => c.path === publishing.gallery_path));
   assert.ok(!dry.candidates.some(c => c.path === ready.gallery_path));
   assert.ok((await admin.rpc('photo_cleanup_request', { p_bucket: ready.target_bucket, p_path: ready.gallery_path })).error);
