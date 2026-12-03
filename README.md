@@ -80,3 +80,9 @@ O workflow `.github/workflows/verify.yml` repete estas verificações nas PRs pa
 ## Administração do inventário
 
 [Manual do proprietário](docs/manual-administracao.md) · [Arquitetura, permissões e testes da Fase 3](docs/fase-3-admin.md).
+
+## Fotografias (Fase 4 em implementação)
+
+[Desenho e estado](docs/fase-4-fotografias.md) · [Processamento e medições sintéticas](docs/image-processing.md) · [Storage, credenciais e recuperação](docs/storage-lifecycle.md).
+
+A PR #4 permanece em rascunho até concluir a validação integrada. Os buckets permanecem privados; originais são enviados diretamente para staging e não atravessam o payload de uma função Vercel. A identidade técnica é configurada exclusivamente no servidor e não recebe poderes administrativos gerais. O modo demonstração continua a dispensar credenciais. MFA TOTP/AAL2 mantém-se obrigatório antes do lançamento comercial.

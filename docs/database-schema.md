@@ -23,3 +23,20 @@ erDiagram
 `created_at` regista a entrada. Triggers atualizam `updated_at` e atribuem `published_at` na transição para publicado. Arquivar limpa essa data. O histórico de manutenção é um resumo público opcional validado pelo stand. Não incluir nomes de antigos proprietários, matrículas de terceiros ou documentos internos. A garantia fica nula até validação. Fotos têm desempate por UUID quando a posição coincide. Há índices para as FKs, a capa única, a pesquisa de catálogo e o slug.
 
 O catálogo lista apenas disponíveis. Uma ficha publicada pode continuar acessível como reservada ou vendida. Arquivar retira também o acesso público aos metadados da imagem e aos bytes na origem.
+
+## Extensão de fotografias da Fase 4
+
+A migration `20261126201149_photo_lifecycle.sql` acrescenta estados legacy/ready/published, miniatura e manifesto de variantes (hash, dimensões, tamanho e versão). As imagens legadas ficam privadas até reprocessamento. O índice de principal única mantém-se; alterações relevantes participam no contador de revisão monotónico e na auditoria.
+
+`photo_operations` vincula UUID idempotente, viatura, fotografia, solicitante, finalidade, revisão, geração, lease e executor. As transições passam por RPCs; não há escrita livre dos clientes. Tabelas privadas guardam identidade técnica, drafts retidos, caminhos retirados e reclamações de limpeza. O catálogo não expõe estes registos internos.
+
+```mermaid
+erDiagram
+  AUTH_USERS ||--o| PHOTO_PROCESSORS : autoriza_operador
+  VEHICLES ||--o{ PHOTO_OPERATIONS : delimita
+  VEHICLES ||--o{ VEHICLE_IMAGES : apresenta
+  VEHICLE_IMAGES ||--o| PHOTO_DRAFTS : conserva
+  PHOTO_OPERATIONS }o--|| AUTH_USERS : solicitante
+```
+
+A relação com bytes permanece lógica e não transacional: uma linha SQL não garante uma cópia Storage. Finalizações exigem verificação explícita; falhas e respostas desconhecidas são recuperadas pelo mesmo ID. [Ciclo de vida](storage-lifecycle.md).

@@ -3,11 +3,12 @@
 import { useEffect, useState } from 'react';
 import { useCarSelection } from './CarSelection';
 import { COMPARISON_LIMIT } from '@/lib/selection';
-import Image from 'next/image';
 import Link from 'next/link';
 import { Camera, Heart, ArrowRightLeft, Calendar, Gauge, Fuel, Cog, ArrowRight } from 'lucide-react';
 import { formatPrice, formatKm } from '@/lib/data';
 import { siteConfig } from '@/config/site-config';
+import type { CarPhoto } from '@/lib/types';
+import { CarCover } from './CarCover';
 
 export interface CarCardProps {
   car: {
@@ -27,6 +28,7 @@ export interface CarCardProps {
     ivaDedutivel?: boolean;
     imagemAlt?: string;
     imagens: string[];
+    fotos?: CarPhoto[];
     destaque?: boolean;
     dataEntrada?: string;
   };
@@ -83,11 +85,7 @@ export function CarCard({ car, demo }: CarCardProps) {
               WebkitMaskImage: 'linear-gradient(to bottom, black 82%, transparent 100%)',
             }}
           >
-            <Image
-              unoptimized={!demo}
-              src={imagens[0] || '/logo-dark.svg'}
-              alt={car.imagemAlt || `${marca} ${modelo} ${versao || ''}`}
-              fill
+            <CarCover car={car} demo={demo}
               sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
               className="object-cover object-center scale-[1.08] group-hover:scale-115 transition-transform duration-500 ease-out"
             />
@@ -145,7 +143,7 @@ export function CarCard({ car, demo }: CarCardProps) {
           {/* Contador de fotos (Lucide Camera) */}
           <div className="absolute bottom-3 left-3 px-2 py-1 rounded-full bg-bg-3/90 text-text-muted border border-line text-[11px] font-semibold backdrop-blur-sm flex items-center gap-1.5 shadow-sm z-10">
             <Camera className="w-3.5 h-3.5 text-silver" />
-            <span className="tabular-nums text-text">{1}/{totalPhotos}</span>
+            <span className="tabular-nums text-text">{totalPhotos > 0 ? `1/${totalPhotos}` : '0'}</span>
           </div>
 
           {/* Botão rápido WhatsApp na foto */}

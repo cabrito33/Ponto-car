@@ -1,6 +1,6 @@
 import { pageMetadata } from '@/lib/seo';
 import { notFound } from 'next/navigation';
-import Image from 'next/image';
+import { CarGallery } from '@/components/cars/CarGallery';
 import Link from 'next/link';
 import {
   Calendar,
@@ -79,30 +79,8 @@ export default async function CarDetailPage({ params }: Props) {
       <div className="container mx-auto px-6 sm:px-8 py-[clamp(40px,6vh,72px)] flex-1 max-w-[1320px]">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-16">
           {/* Main Gallery & Specs (Colunas 1 & 2) */}
-          <div className="lg:col-span-2 space-y-8">
-            {/* Foto Principal com Cantos em L */}
-            <div className="relative aspect-[4/3] w-full rounded-2xl overflow-hidden shadow-card bg-bg-2 border border-line">
-              <div className="corner-l-tl"></div>
-              <div className="corner-l-br"></div>
-
-              <Image
-                unoptimized={!demoMode}
-                src={car.imagens[0] || '/logo-dark.svg'}
-                alt={car.imagemAlt || `${car.marca} ${car.modelo} - ${car.versao}`}
-                fill
-                priority
-                sizes="(max-width: 1024px) 100vw, 66vw"
-                className="object-cover object-center scale-[1.08]"
-              />
-
-              {car.estado !== 'Disponível' && (
-                <div className="absolute top-4 left-4 z-10">
-                  <span className="px-3.5 py-1.5 bg-silver-dark/95 text-white text-xs font-bold uppercase tracking-wider rounded-full backdrop-blur-sm shadow-sm">
-                    {car.estado}
-                  </span>
-                </div>
-              )}
-            </div>
+          <div className="min-w-0 lg:col-span-2 space-y-8">
+            <CarGallery photos={car.fotos ?? car.imagens.map((src) => ({ src, alt: car.imagemAlt || `${car.marca} ${car.modelo} — fotografia` }))} />
 
             {/* Ficha Técnica Rápida */}
             <div className="bg-bg-2 rounded-3xl p-6 sm:p-8 shadow-card border border-line">

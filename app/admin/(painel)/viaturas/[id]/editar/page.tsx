@@ -1,8 +1,10 @@
 import Image from "next/image";
 import { notFound } from "next/navigation";
-import { Editor } from "../../../../Editor";
+import { VehicleWorkspace } from "../../../../VehicleWorkspace";
 import { requireAdmin } from "@/lib/supabase/admin";
 import { uuid, money, publicationLabel } from "@/lib/admin-ui";
+import { fetchVehiclePhotosState } from "@/lib/photos/server-ops";
+
 export default async function Edit({
   params,
   searchParams,
@@ -13,17 +15,21 @@ export default async function Edit({
   const db = await requireAdmin(),
     { id } = await params;
   if (!uuid.test(id)) notFound();
-  const [result, f] = await Promise.all([
+  const [result, f, photosState] = await Promise.all([
     db
       .from("vehicles")
-      .select("*,vehicle_features(features(name)),vehicle_images(id,alt)")
+      .select("*,vehicle_features(features(name)),vehicle_images(id,alt,position,is_primary)")
       .eq("id", id)
+      .order("position", { referencedTable: "vehicle_images", ascending: true })
+      .order("id", { referencedTable: "vehicle_images", ascending: true })
       .maybeSingle(),
     db.from("features").select("name").order("name"),
+    fetchVehiclePhotosState(db, id).catch((error: unknown) => ({ error })),
   ]);
   if (result.error || f.error) throw Error();
   const v = result.data;
   if (!v) notFound();
+  if ('error' in photosState) throw photosState.error;
   return (
     <>
       <h1>
@@ -44,23 +50,25 @@ export default async function Edit({
           {publicationLabel(v.publication)}
         </p>
         <p>{v.descricao}</p>
-        {v.vehicle_images.map((i) => (
-          <Image
-            unoptimized
-            key={i.id}
-            src={"/admin/fotos/" + i.id}
-            alt={i.alt}
-            width={200}
-            height={150}
-          />
-        ))}
+        <div className="admin-preview-strip">
+          {v.vehicle_images.map((i) => (
+            <Image
+              unoptimized
+              key={i.id}
+              src={"/admin/fotos/" + i.id}
+              alt={i.alt}
+              width={200}
+              height={150}
+            />
+          ))}
+        </div>
       </details>
-      <Editor
-        key={v.revision}
-        vehicle={v}
+      <VehicleWorkspace
         id={id}
+        vehicle={v}
         features={f.data.map((x) => x.name)}
         selected={v.vehicle_features.map((x) => x.features.name)}
+        initialPhotos={photosState}
       />
     </>
   );

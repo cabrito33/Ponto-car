@@ -1,0 +1,24 @@
+# Fase 4 — Revisão de segurança SQL
+
+PR #4, branch `codex/fase-4-fotografias`, commit `092f676c83006f944dbfe28e0ec3d6e75dbd6edb`. Revisão estática das migrations de fotografias, das políticas anteriores diretamente aplicáveis e dos testes de autorização. A [CI existente](https://github.com/cabrito33/Ponto-car/actions/runs/47151864006/job/144415199325) confirmou oito testes de integração e advisors sem ocorrências. Não foi executada uma nova suite.
+
+## Média — A cópia publicada não está vinculada ao conteúdo verificado
+
+**Ficheiro:** `supabase/migrations/20261126201149_photo_lifecycle.sql`, linhas 239–246, 275–290, 319–346, 619–624 e 638–662.
+
+**Evidência:** a identidade técnica pode escrever nos caminhos de saída da geração reclamada. Na publicação, `photo_finish` compara o manifesto recebido com o do rascunho e verifica a existência, o MIME e o tamanho dos dois objetos. Nenhum destes predicados autentica os bytes dos objetos publicados. O acesso direto no Storage verifica a associação e os estados publicados, sem verificar os hashes. Assim, quem controlar a identidade técnica e tiver acesso a uma operação de publicação autorizada e ativa pode introduzir conteúdo diferente com os mesmos tamanhos e conservar o manifesto original. A aceitação do conteúdo divergente decorre dos predicados SQL. A validação estática não demonstrou execução dinâmica nem exposição de credenciais. A autorização do administrador para iniciar a publicação e a revisão da viatura continuam necessárias.
+
+O teste existente em `tests/photo-lifecycle.integration.cjs:126–141` recusa a alteração do manifesto e verifica a retirada dos acessos de assinatura. Não testa a divergência dos bytes mantendo o manifesto.
+
+**Correção proposta:** retirar à identidade de processamento a capacidade de escrever diretamente no bucket publicado e de autorizar a transição final. Atribuir a publicação a um componente com identidade separada e permissões limitadas à operação autorizada. Esse componente deve copiar os objetos imutáveis do rascunho, verificar a integridade de ambas as variantes e só então autorizar a transição, associando a verificação à geração e aos objetos de destino. Se a entrega pública for feita exclusivamente por um servidor que verifica os bytes, eliminar também a leitura direta pelo Storage. Adicionar um teste de regressão que exija a recusa da publicação de uma cópia com conteúdo divergente e manifesto inalterado.
+
+## Limites e conclusão
+
+Não foram identificadas outras vulnerabilidades impeditivas neste âmbito. Em particular, a leitura do código não mostrou uma via de autopromoção da identidade técnica, uma via de escrita direta nas variantes finais por administradores humanos, nem uma via de adulteração direta da auditoria pelos papéis de aplicação. A conclusão pressupõe que o esquema `private` não está exposto e que a infraestrutura aplica as migrations revistas. A revogação foi avaliada para novos pedidos e para as transações SQL protegidas por locks, sem assumir que cancela transferências já iniciadas. A revisão não abrange o frontend, a configuração efetiva de produção nem o serviço alojado de Storage. A lacuna acima é impeditiva se a publicação tiver de resistir ao comprometimento isolado da identidade técnica, mesmo quando existe um pedido administrativo válido.
+## Correção na PR #4
+
+A migration da PR separa os âmbitos por conta Auth. O operador provisiona duas contas distintas sem perfil administrativo em `private.photo_processors`. A conta de processamento usa o valor predefinido `publication_only=false`. A de publicação usa `publication_only=true` e as variáveis de servidor `PHOTO_PUBLISHER_EMAIL` e `PHOTO_PUBLISHER_PASSWORD`. Ambas usam a chave publicável e sessões Auth. A conta de publicação só pode reclamar, escrever e finalizar operações de publicação autorizadas pelo administrador. A de processamento não pode executar essas operações, mesmo conhecendo os identificadores e caminhos.
+
+O publicador verifica o rascunho e as cópias persistidas contra os dois hashes do manifesto guardado. A operação fixa viatura, fotografia, manifesto e origem. A geração fixa os destinos imutáveis e a finalização revalida sessão, executor, estado e revisão. O Storage só concede leitura pública depois da transição e o processador não pode substituir nem remover objetos referenciados. A verificação confia no código e na credencial do publicador. Uma credencial de publicação comprometida ou o comprometimento integral do servidor fica fora dessa garantia. Se o processador estiver comprometido ao criar o rascunho inicial, pode atestar bytes indevidos nessa origem. O publicador verifica a fidelidade ao rascunho guardado e não repete o processamento inicial.
+
+O teste de integração injeta uma cópia divergente por variante, com tamanho idêntico, preserva o manifesto e verifica a recusa da finalização pelo processador e a ausência de acesso público direto. O cenário passa depois por uma publicação legítima.

@@ -1,0 +1,34 @@
+[
+  {
+    "width": 320,
+    "lcp": 1020,
+    "cls": 0,
+    "bytes": 277453,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "width": 390,
+    "lcp": 168,
+    "cls": 0.00008802202041785376,
+    "bytes": 277453,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "width": 768,
+    "lcp": 148,
+    "cls": 0.000278213243523743,
+    "bytes": 283007,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "width": 1440,
+    "lcp": 176,
+    "cls": 0.00026009271449022335,
+    "bytes": 336021,
+    "overflow": false,
+    "errors": []
+  }
+]

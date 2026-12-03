@@ -19,6 +19,26 @@ export type Database = {
                   Relationships: [
 
                   ]
+                },"photo_operations": {
+                  Row: {
+                    "created_at": string,"executor": string | null,"expires_at": string,"failure": string | null,"gallery_path": string | null,"generation": number,"id": string,"image_id": string,"kind": string,"lease_until": string | null,"manifest": Json | null,"requester": string,"revision": number,"source_bucket": string,"source_path": string,"source_thumbnail_path": string | null,"state": string,"target_bucket": string,"thumbnail_path": string | null,"vehicle_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"executor"?: string | null,"expires_at"?: string,"failure"?: string | null,"gallery_path"?: string | null,"generation"?: number,"id": string,"image_id": string,"kind": string,"lease_until"?: string | null,"manifest"?: Json | null,"requester": string,"revision": number,"source_bucket": string,"source_path": string,"source_thumbnail_path"?: string | null,"state"?: string,"target_bucket": string,"thumbnail_path"?: string | null,"vehicle_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"executor"?: string | null,"expires_at"?: string,"failure"?: string | null,"gallery_path"?: string | null,"generation"?: number,"id"?: string,"image_id"?: string,"kind"?: string,"lease_until"?: string | null,"manifest"?: Json | null,"requester"?: string,"revision"?: number,"source_bucket"?: string,"source_path"?: string,"source_thumbnail_path"?: string | null,"state"?: string,"target_bucket"?: string,"thumbnail_path"?: string | null,"vehicle_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "photo_operations_vehicle_id_fkey"
+      columns: ["vehicle_id"]
+isOneToOne: false
+      referencedRelation: "vehicles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"staff_profiles": {
                   Row: {
                     "active": boolean,"created_at": string,"id": string,"name": string,"role": string,"updated_at": string
@@ -35,14 +55,14 @@ export type Database = {
                   ]
                 },"vehicle_activity": {
                   Row: {
-                    "actor": string | null,"following": Json | null,"id": string,"occurred_at": string,"operation": string,"previous": Json | null,"vehicle_id": string,"activity_actor_name": string | null
+                    "actor": string | null,"executor": string | null,"following": Json | null,"id": string,"occurred_at": string,"operation": string,"previous": Json | null,"vehicle_id": string,"activity_actor_name": string | null
                   }
                   ComputedFields: "activity_actor_name"
                   Insert: {
-                    "actor"?: string | null,"following"?: Json | null,"id"?: string,"occurred_at"?: string,"operation": string,"previous"?: Json | null,"vehicle_id": string
+                    "actor"?: string | null,"executor"?: string | null,"following"?: Json | null,"id"?: string,"occurred_at"?: string,"operation": string,"previous"?: Json | null,"vehicle_id": string
                   }
                   Update: {
-                    "actor"?: string | null,"following"?: Json | null,"id"?: string,"occurred_at"?: string,"operation"?: string,"previous"?: Json | null,"vehicle_id"?: string
+                    "actor"?: string | null,"executor"?: string | null,"following"?: Json | null,"id"?: string,"occurred_at"?: string,"operation"?: string,"previous"?: Json | null,"vehicle_id"?: string
                   }
                   Relationships: [
 
@@ -75,14 +95,14 @@ isOneToOne: false
                   ]
                 },"vehicle_images": {
                   Row: {
-                    "alt": string,"bucket": string,"created_at": string,"id": string,"is_primary": boolean,"object_path": string,"position": number,"vehicle_id": string
+                    "alt": string,"bucket": string,"created_at": string,"id": string,"is_primary": boolean,"manifest": Json | null,"object_path": string,"photo_state": string,"position": number,"thumbnail_path": string | null,"vehicle_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "alt": string,"bucket"?: string,"created_at"?: string,"id"?: string,"is_primary"?: boolean,"object_path": string,"position"?: number,"vehicle_id": string
+                    "alt": string,"bucket"?: string,"created_at"?: string,"id"?: string,"is_primary"?: boolean,"manifest"?: Json | null,"object_path": string,"photo_state"?: string,"position"?: number,"thumbnail_path"?: string | null,"vehicle_id": string
                   }
                   Update: {
-                    "alt"?: string,"bucket"?: string,"created_at"?: string,"id"?: string,"is_primary"?: boolean,"object_path"?: string,"position"?: number,"vehicle_id"?: string
+                    "alt"?: string,"bucket"?: string,"created_at"?: string,"id"?: string,"is_primary"?: boolean,"manifest"?: Json | null,"object_path"?: string,"photo_state"?: string,"position"?: number,"thumbnail_path"?: string | null,"vehicle_id"?: string
                   }
                   Relationships: [
                     {
@@ -121,6 +141,45 @@ isOneToOne: false
                            },
 "is_catalog_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"photo_cancel":
+{ Args: { "p_operation": string }; Returns: Json
+                           },
+"photo_claim":
+{ Args: { "p_operation": string }; Returns: Json
+                           },
+"photo_cleanup_claim":
+{ Args: { "p_claim": string }; Returns: Json
+                           },
+"photo_cleanup_finish":
+{ Args: { "p_claim": string,"p_failed": boolean,"p_lease": string }; Returns: Json
+                           },
+"photo_cleanup_request":
+{ Args: { "p_bucket": string,"p_path": string }; Returns: Json
+                           },
+"photo_edit_gallery":
+{ Args: { "p_items": Json,"p_revision": number,"p_vehicle": string }; Returns: number
+                           },
+"photo_fail":
+{ Args: { "p_generation": number,"p_operation": string,"p_reason": string }; Returns: Json
+                           },
+"photo_finish":
+{ Args: { "p_generation": number,"p_manifest": Json,"p_operation": string }; Returns: Json
+                           },
+"photo_reconcile":
+{ Args: { "p_after"?: string,"p_cleanup_after"?: string,"p_limit": number,"p_missing_after"?: string,"p_operations_after"?: string }; Returns: Json
+                           },
+"photo_remove":
+{ Args: { "p_action": string,"p_image": string,"p_revision": number,"p_vehicle": string }; Returns: number
+                           },
+"photo_request":
+{ Args: { "p_image"?: string,"p_kind": string,"p_operation": string,"p_revision": number,"p_vehicle": string }; Returns: Json
+                           },
+"photo_start":
+{ Args: { "p_operation": string,"p_revision": number }; Returns: Json
+                           },
+"photo_status":
+{ Args: { "p_operation": string }; Returns: Json
                            },
 "save_vehicle":
 { Args: { "equipment": (string)[],"fields": Json,"revision": string,"target": string }; Returns: string
