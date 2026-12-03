@@ -205,7 +205,7 @@ module.exports = async function photoManagerBrowser({ browser, owner, site, acco
     await galleryBrowser(visitor, site + '/stock/' + slug, 5, 'admin-capturas', coverAlt);
     await visitor.goto(site + '/stock');
     const card = visitor.getByRole('article').filter({ has: visitor.getByRole('link', { name: 'Ver viatura', exact: true }).and(visitor.locator('[href="/stock/' + slug + '"]')) });
-    const expectedThumb = '/media/vehicles/' + id + '/' + coverId + '.webp?thumb=1';
+    const expectedThumb = site + '/media/vehicles/' + id + '/' + coverId + '.webp?thumb=1';
     assert.equal(await card.getByAltText(coverAlt).getAttribute('src'), expectedThumb);
     await card.getByRole('button', { name: /^Comparar/ }).click();
     await card.getByRole('button', { name: /aos favoritos/ }).click();
