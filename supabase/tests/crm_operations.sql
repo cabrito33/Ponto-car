@@ -137,12 +137,29 @@ select is(public.crm_accept_request('54000000-0000-4000-8000-000000000001',
           (current_setting('crm_test.created')::jsonb->>'contact_id')::uuid,
           (current_setting('crm_test.created')::jsonb->>'opportunity_id')::uuid,false),
           current_setting('crm_test.created')::jsonb, 'repetição devolve o resultado original');
+select throws_ok($$select public.crm_accept_request('54000000-0000-4000-8000-000000000001',
+          (current_setting('crm_test.created')::jsonb->>'contact_id')::uuid,null,false)$$,
+          '23514', null, 'pedido para criar oportunidade não repete associação anterior');
 select is((select count(*) from public.crm_interactions), 1::bigint, 'apenas uma interação inicial');
 select is((select count(*) from public.crm_tasks), 1::bigint, 'apenas uma tarefa de seguimento');
 select is((select body from public.crm_interactions), 'Mensagem QA', 'mensagem mantém-se apenas na interação');
 select is((select actor_id from public.crm_interactions), '51000000-0000-4000-8000-000000000001'::uuid, 'ator provém da sessão');
 select ok((select status = 'accepted' and num_nonnulls(submitted_name, submitted_email, submitted_phone, message) = 0
            from public.crm_requests where id = '54000000-0000-4000-8000-000000000001'), 'pedido aceite fica sem cópia pessoal');
+
+reset role;
+insert into public.crm_requests (id,kind,origin,entry_point,submitted_name,submitted_email)
+values ('54000000-0000-4000-8000-000000000005','general','site','contact','Ana QA','Ana@example.test');
+insert into private.crm_request_holds (request_id,case_ref,review_at)
+values ('54000000-0000-4000-8000-000000000001','QA',now());
+set local role authenticated;
+select throws_ok($$select public.crm_accept_request('54000000-0000-4000-8000-000000000005',
+          (current_setting('crm_test.created')::jsonb->>'contact_id')::uuid,
+          (current_setting('crm_test.created')::jsonb->>'opportunity_id')::uuid,false)$$,
+          '55000', null, 'pedido sob conservação protege a sua oportunidade de nova associação');
+reset role;
+delete from private.crm_request_holds;
+set local role authenticated;
 
 select is(public.crm_reject_request('54000000-0000-4000-8000-000000000002'),
           '54000000-0000-4000-8000-000000000002'::uuid, 'rejeição resolve o pedido');
@@ -164,5 +181,11 @@ delete from auth.sessions where id = '52000000-0000-4000-8000-000000000001';
 set local role authenticated;
 select throws_ok($$select public.crm_find_contacts('qa@example.test',null)$$,'42501',null,'sessão revogada recusada');
 reset role;
+delete from public.crm_contacts where id = (current_setting('crm_test.created')::jsonb->>'contact_id')::uuid;
+select is((select count(*) from public.crm_requests where id = '54000000-0000-4000-8000-000000000001'),
+          0::bigint, 'cascata remove o pedido aceite');
+select is((select count(*) from public.crm_interactions where opportunity_id =
+           (current_setting('crm_test.created')::jsonb->>'opportunity_id')::uuid),
+          0::bigint, 'cascata remove a interação sem gerar novos eventos órfãos');
 select * from finish();
 rollback;

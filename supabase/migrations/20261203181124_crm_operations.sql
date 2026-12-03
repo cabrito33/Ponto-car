@@ -18,9 +18,17 @@ create table private.crm_manual_receipts (
 );
 create index crm_manual_receipts_contact_idx on private.crm_manual_receipts (contact_id);
 create index crm_manual_receipts_opportunity_idx on private.crm_manual_receipts (opportunity_id);
+create table private.crm_acceptance_intents (
+  request_id uuid primary key references public.crm_requests(id) on delete cascade,
+  contact_selected boolean not null,
+  opportunity_selected boolean not null,
+  allow_shared boolean not null
+);
 alter table private.crm_command_key enable row level security;
 alter table private.crm_manual_receipts enable row level security;
-revoke all on private.crm_command_key, private.crm_manual_receipts from public, anon, authenticated, service_role;
+alter table private.crm_acceptance_intents enable row level security;
+revoke all on private.crm_command_key, private.crm_manual_receipts, private.crm_acceptance_intents
+  from public, anon, authenticated, service_role;
 
 alter table public.crm_events add column shared_channel_confirmed boolean not null default false
   check (not shared_channel_confirmed or (entity = 'contact' and action in ('created','updated')));
@@ -134,6 +142,16 @@ begin
 end
 $$;
 
+create function private.crm_require_opportunity_available(p_opportunity uuid) returns void
+language plpgsql set search_path = '' as $$
+begin
+  if exists (
+    select from public.crm_requests r join private.crm_request_holds h on h.request_id = r.id
+    where r.opportunity_id = p_opportunity
+  ) then raise object_not_in_prerequisite_state using message = 'CRM conservation hold'; end if;
+end
+$$;
+
 create function private.crm_log_shared(p_contact uuid,p_action text) returns void
 language sql set search_path = '' as $$
   insert into public.crm_events (contact_id, actor_id, entity, entity_id, action, shared_channel_confirmed)
@@ -242,8 +260,10 @@ declare
   request public.crm_requests;
   opportunity public.crm_opportunities;
   input record;
+  intent private.crm_acceptance_intents;
   contact uuid := p_contact_id;
   target uuid := p_opportunity_id;
+  accept_shared boolean := coalesce(p_allow_shared,false) and p_contact_id is null;
 begin
   select * into request from public.crm_requests r where r.id = p_request_id for update;
   if not found then raise no_data_found using message = 'CRM request does not exist'; end if;
@@ -256,8 +276,12 @@ begin
   if request.status = 'accepted' then
     select * into strict opportunity from public.crm_opportunities o where o.id = request.opportunity_id;
     perform private.crm_require_contact_available(opportunity.contact_id);
-    if (target is not null and target <> opportunity.id) or (contact is not null and contact <> opportunity.contact_id) then
-      raise check_violation using message = 'CRM request already associated elsewhere';
+    perform private.crm_require_opportunity_available(opportunity.id);
+    select * into intent from private.crm_acceptance_intents i where i.request_id = request.id;
+    if not found or intent.contact_selected <> (p_contact_id is not null)
+       or intent.opportunity_selected <> (p_opportunity_id is not null) or intent.allow_shared <> accept_shared
+       or (target is not null and target <> opportunity.id) or (contact is not null and contact <> opportunity.contact_id) then
+      raise check_violation using message = 'CRM request already resolved by a different operation';
     end if;
     perform private.crm_lock_authority();
     return private.crm_result(opportunity.contact_id,opportunity.id);
@@ -274,7 +298,7 @@ begin
     raise object_not_in_prerequisite_state using message = 'CRM conservation hold';
   end if;
   if contact is null then
-    contact := private.crm_add_contact(input.clean_name,input.clean_email,input.clean_phone,p_allow_shared);
+    contact := private.crm_add_contact(input.clean_name,input.clean_email,input.clean_phone,accept_shared);
   else
     perform 1 from public.crm_contacts c where c.id = contact for update;
     if not found then raise no_data_found using message = 'CRM contact does not exist'; end if;
@@ -292,7 +316,10 @@ begin
        or (request.vehicle_id is not null and opportunity.vehicle_id is distinct from request.vehicle_id) then
       raise check_violation using message = 'CRM request and opportunity are incompatible';
     end if;
+    perform private.crm_require_opportunity_available(target);
   end if;
+  insert into private.crm_acceptance_intents (request_id,contact_selected,opportunity_selected,allow_shared)
+    values (request.id,p_contact_id is not null,p_opportunity_id is not null,accept_shared);
   update public.crm_requests set status = 'accepted', opportunity_id = target, reviewed_at = clock_timestamp(),
     reviewed_by = actor, submitted_name = null, submitted_email = null, submitted_phone = null, message = null
     where id = request.id;
@@ -384,10 +411,10 @@ begin
   if opportunity.revision is distinct from p_expected_revision then
     raise serialization_failure using message = 'CRM opportunity revision conflict';
   end if;
-  if opportunity.closed_at is not null or exists (
-    select from public.crm_requests r join private.crm_request_holds h on h.request_id = r.id
-    where r.opportunity_id = opportunity.id
-  ) then raise object_not_in_prerequisite_state using message = 'CRM opportunity is closed or under conservation hold'; end if;
+  perform private.crm_require_opportunity_available(opportunity.id);
+  if opportunity.closed_at is not null then
+    raise object_not_in_prerequisite_state using message = 'CRM opportunity is closed';
+  end if;
   if p_owner_id is not null then
     perform 1 from public.staff_profiles p where p.id = p_owner_id and p.active and p.role = 'admin'
       and not exists (select from private.photo_processors w where w.user_id = p.id) for share;
@@ -438,7 +465,7 @@ begin
   for f in select p.oid::regprocedure as signature, p.proname
     from pg_proc p where p.pronamespace in ('public'::regnamespace,'private'::regnamespace)
       and p.proname in ('crm_lock_authority','crm_begin_write','crm_contact_input','crm_channel_matches',
-        'crm_require_contact_available','crm_check_shared','crm_log_shared','crm_add_contact','crm_vehicle_label','crm_result',
+        'crm_require_contact_available','crm_require_opportunity_available','crm_check_shared','crm_log_shared','crm_add_contact','crm_vehicle_label','crm_result',
         'crm_find_contacts','crm_create_manual','crm_accept_request','crm_reject_request','crm_edit_contact','crm_edit_opportunity')
   loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role',f.signature);
