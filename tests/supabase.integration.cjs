@@ -40,12 +40,12 @@ test('fresh local stack: migrations, Data API, Storage, SSR catalogue and staff 
   const visitor = make(key);
   const authAdmin = make(status.SECRET_KEY || status.SERVICE_ROLE_KEY).auth.admin;
   const users = {};
-  for (const role of ['staff','admin','processor']) {
+  for (const role of ['staff','admin','processor','publisher']) {
     const email = role + '-' + randomUUID() + '@example.invalid';
     const password = randomBytes(32).toString('hex');
     const { user } = ok(await authAdmin.createUser({ email, password, email_confirm:true }));
     assert.match(user.id, /^[0-9a-f-]{36}$/);
-    if (role === 'processor') sql("insert into private.photo_processors(user_id) values ('" + user.id + "')");
+    if (role === 'processor' || role === 'publisher') sql("insert into private.photo_processors(user_id,publication_only) values ('" + user.id + "'," + (role === 'publisher') + ")");
     else sql("insert into public.staff_profiles(id,name,role,active) values ('" + user.id + "','" + role + "','" + role + "',true)");
     const client = make(key);
     ok(await client.auth.signInWithPassword({email,password}));
@@ -57,10 +57,11 @@ test('fresh local stack: migrations, Data API, Storage, SSR catalogue and staff 
   const archived = { ...row, id:randomUUID(), slug:'qa-' + randomUUID(), publication:'archived' };
 
   const appEnv = {...process.env, CATALOG_MODE:'supabase', NEXT_PUBLIC_SUPABASE_URL:api, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:key,
-    PHOTO_PROCESSOR_EMAIL:users.processor.email, PHOTO_PROCESSOR_PASSWORD:users.processor.password};
+    PHOTO_PROCESSOR_EMAIL:users.processor.email, PHOTO_PROCESSOR_PASSWORD:users.processor.password,
+    PHOTO_PUBLISHER_EMAIL:users.publisher.email, PHOTO_PUBLISHER_PASSWORD:users.publisher.password};
   execFileSync(process.execPath, ['node_modules/next/dist/bin/next','build'], {env:appEnv,stdio:'inherit'});
   const fs = require('node:fs');
-  const secrets = [status.SECRET_KEY,status.SERVICE_ROLE_KEY,users.processor.password].filter(Boolean);
+  const secrets = [status.SECRET_KEY,status.SERVICE_ROLE_KEY,users.processor.password,users.publisher.password].filter(Boolean);
   assert.ok(secrets.length);
   for(const file of fs.readdirSync('.next/static',{recursive:true}).filter(p=>p.endsWith('.js'))) {
     const bundle = fs.readFileSync('.next/static/'+file,'utf8');

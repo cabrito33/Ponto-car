@@ -1,7 +1,8 @@
 -- The operator provisions this membership separately. No Auth account or staff
 -- profile is created by this migration. Removing membership revokes leases.
 create table private.photo_processors (
-  user_id uuid primary key references auth.users(id) on delete cascade
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  publication_only boolean not null default false
 );
 alter table private.photo_processors enable row level security;
 revoke all on private.photo_processors from public, anon, authenticated;
@@ -25,6 +26,11 @@ language sql stable security definer set search_path = '' as $$
     where p.id=$1 and p.active and p.role='admin' and u.deleted_at is null
       and (u.banned_until is null or u.banned_until <= now())
       and not exists (select from private.photo_processors w where w.user_id=p.id))
+$$;
+create function private.photo_worker_scope(publication boolean) returns boolean
+language sql stable set search_path='' as $$
+  select exists (select from private.photo_processors p
+    where p.user_id=auth.uid() and p.publication_only=publication)
 $$;
 create or replace function private.is_catalog_admin() returns boolean
 language sql stable security definer set search_path = '' as $$
@@ -206,6 +212,7 @@ begin
   perform private.photo_lock_vehicle(op.vehicle_id);
   select * into strict op from public.photo_operations where id=op_id for update;
   perform private.photo_lock_authority(op.requester,worker);
+  if worker and not private.photo_worker_scope(op.kind='publish') then raise insufficient_privilege; end if;
   return op;
 end $$;
 
@@ -357,7 +364,8 @@ declare op public.photo_operations;
 begin
   select * into strict op from public.photo_operations where id=p_operation and
     ((requester=auth.uid() and private.is_catalog_admin()) or
-      (private.photo_worker() and executor=auth.uid() and private.photo_admin(requester)));
+       (private.photo_worker() and private.photo_worker_scope(kind='publish')
+         and executor=auth.uid() and private.photo_admin(requester)));
   return to_jsonb(op);
 end $$;
 create function private.photo_fail(p_operation uuid,p_generation integer,p_reason text) returns jsonb
@@ -582,6 +590,7 @@ begin
   if not private.photo_worker() then raise insufficient_privilege; end if;
   select * into strict c from private.photo_cleanup where id=p_claim for update;
   perform private.photo_lock_authority(c.requester,true);
+  if not private.photo_worker_scope(false) then raise insufficient_privilege; end if;
   if c.completed_at is not null then return to_jsonb(c); end if;
   if c.lease_until>clock_timestamp() then raise exception 'cleanup busy'; end if;
   if private.photo_referenced(c.bucket,c.path) then raise exception 'object retained'; end if;
@@ -601,6 +610,7 @@ begin
   if not private.photo_worker() then raise insufficient_privilege; end if;
   select * into strict c from private.photo_cleanup where id=p_claim for update;
   perform private.photo_lock_authority(c.requester,true);
+  if not private.photo_worker_scope(false) then raise insufficient_privilege; end if;
   if c.completed_at is not null then return to_jsonb(c); end if;
   if c.executor is distinct from auth.uid() or c.lease_until is null or c.lease_until is distinct from p_lease
     or c.lease_until<=clock_timestamp() then raise exception 'cleanup lease expired'; end if;
@@ -639,13 +649,14 @@ create function private.photo_storage_worker(b text,p text,write_output boolean)
 language sql stable security definer set search_path='' as $$
   select private.photo_worker() and exists (
     select from public.photo_operations o where o.executor=auth.uid() and state='processing' and lease_until>statement_timestamp()
-      and private.photo_admin(o.requester) and ((target_bucket=b and p in (gallery_path,thumbnail_path))
+       and private.photo_worker_scope(o.kind='publish')
+       and private.photo_admin(o.requester) and ((target_bucket=b and p in (gallery_path,thumbnail_path))
         or (not write_output and source_bucket=b and p in (source_path,source_thumbnail_path)))
   ) and not exists (select from private.photo_cleanup where bucket=b and path=p)
 $$;
 create function private.photo_storage_cleanup(b text,p text) returns boolean
 language sql stable security definer set search_path='' as $$
-  select private.photo_worker() and exists (
+  select private.photo_worker() and private.photo_worker_scope(false) and exists (
     select from private.photo_cleanup c where c.bucket=b and c.path=p and c.executor=auth.uid()
       and c.lease_until>statement_timestamp() and c.completed_at is null and private.photo_admin(c.requester)
   ) and not private.photo_referenced(b,p)

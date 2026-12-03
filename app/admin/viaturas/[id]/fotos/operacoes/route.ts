@@ -35,7 +35,7 @@ export async function POST(
           db,
           id,
           body,
-          async (op, abortSignal) => runOperation(await processorClient(abortSignal), op),
+          async (op, abortSignal) => runOperation(await processorClient(abortSignal, op.kind === 'publish'), op),
           signal,
         );
         if (!result.ok) {

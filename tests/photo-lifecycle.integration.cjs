@@ -6,6 +6,7 @@ const sharp = require('sharp');
 module.exports = async function photoLifecycle({ row, users, visitor, ok, sql, container, makeClient, postForm, site }) {
   const { admin: human, staff: employee, processor: technical } = users;
   const admin = human.client, staff = employee.client, worker = technical.client;
+  const publisher = users.publisher.client;
   const other = makeClient();
   ok(await other.auth.signInWithPassword({ email: human.email, password: human.password }));
   const revision = async () => ok(await admin.from('vehicles').select('revision').eq('id', row.id).single()).revision;
@@ -20,11 +21,11 @@ module.exports = async function photoLifecycle({ row, users, visitor, ok, sql, c
   const manifest = { version: 'integration-test', gallery: variant, thumbnail: variant };
   const write = (c, b, path, upsert = false) => c.storage.from(b).upload(path, thumb, { contentType: 'image/webp', upsert, cacheControl: '0' });
   const finishArgs = op => ({ p_operation: op.id, p_generation: op.generation, p_manifest: manifest });
-  const writeOutputs = async op => {
+  const writeOutputs = async (op, executor = worker) => {
     for (const path of [op.gallery_path, op.thumbnail_path]) {
-      ok(await write(worker, op.target_bucket, path));
-      assert.deepEqual(Buffer.from(await ok(await worker.storage.from(op.target_bucket).download(path)).arrayBuffer()), thumb);
-      assert.ok((await write(worker, op.target_bucket, path, true)).error, 'immutable output');
+      ok(await write(executor, op.target_bucket, path));
+      assert.deepEqual(Buffer.from(await ok(await executor.storage.from(op.target_bucket).download(path)).arrayBuffer()), thumb);
+      assert.ok((await write(executor, op.target_bucket, path, true)).error, 'immutable output');
     }
   };
 
@@ -65,6 +66,7 @@ module.exports = async function photoLifecycle({ row, users, visitor, ok, sql, c
   assert.ok((await admin.storage.from(op.source_bucket).createSignedUploadUrl(op.source_path)).error);
   await start(op);
   assert.ok((await admin.rpc('photo_claim', { p_operation: op.id })).error);
+  assert.equal((await publisher.rpc('photo_claim', { p_operation: op.id })).error?.code, '42501');
   let attempt = await claim(op);
   await writeOutputs(attempt);
   assert.ok((await write(worker, 'vehicle-published', attempt.gallery_path)).error);
@@ -127,12 +129,55 @@ module.exports = async function photoLifecycle({ row, users, visitor, ok, sql, c
   for (const { data } of admission.filter(r => !r.error)) await call(admin, 'cancel', { p_operation: data.id });
 
   const publish = await reserve('publish', op.image_id);
-  await start(publish);
-  const publishing = await claim(publish);
-  await writeOutputs(publishing);
+  let started = await start(publish);
+  assert.equal((await worker.rpc('photo_claim', { p_operation: publish.id })).error?.code, '42501');
+  // Inject a faulty copy at the Storage boundary while retaining the actual RPCs,
+  // lease, actor, manifest and Storage reads of the publication worker.
+  const fs = require('node:fs'), ts = require('typescript');
+  const prior = require.extensions['.ts'];
+  let runOperation;
+  try {
+    require.extensions['.ts'] = (module, file) => module._compile(ts.transpileModule(fs.readFileSync(file, 'utf8'), {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
+    }).outputText, file);
+    ({ runOperation } = require('../src/lib/photos/worker.ts'));
+  } finally {
+    if (prior) require.extensions['.ts'] = prior;
+    else delete require.extensions['.ts'];
+  }
+  for (const variant of ['gallery', 'thumbnail']) {
+    const faultyStorage = { from: bucket => ({
+      upload: async (path, bytes, options) => {
+        assert.ok((await write(worker, bucket, path)).error, 'processor cannot write publication output');
+        const copy = Buffer.from(bytes);
+        if (path.endsWith('/' + variant + '.webp')) copy[copy.length - 1] ^= 1;
+        return publisher.storage.from(bucket).upload(path, copy, options);
+      },
+    }) };
+    const failed = await runOperation({
+      db: { rpc: publisher.rpc.bind(publisher), storage: faultyStorage },
+      download: async (bucket, path) => {
+        const blob = ok(await publisher.storage.from(bucket).download(path));
+        return { bytes: Buffer.from(await blob.arrayBuffer()), mime: blob.type };
+      },
+      signal: AbortSignal.timeout(10_000),
+    }, started);
+    assert.equal(failed.state, 'failed');
+    assert.equal(failed.failure, 'output_invalid');
+    assert.deepEqual(failed.manifest, manifest);
+    assert.equal((await worker.rpc('photo_finish', finishArgs(failed))).error?.code, '42501');
+    for (const path of [failed.gallery_path, failed.thumbnail_path]) {
+      assert.ok((await visitor.storage.from('vehicle-published').download(path)).error);
+    }
+    assert.deepEqual(ok(await visitor.from('vehicle_images').select('id')), []);
+    started = await start(publish);
+  }
+  const publishing = await call(publisher, 'claim', { p_operation: publish.id });
+  assert.equal((await worker.rpc('photo_finish', finishArgs(publishing))).error?.code, '42501');
+  await writeOutputs(publishing, publisher);
   assert.ok((await visitor.storage.from('vehicle-published').download(publishing.gallery_path)).error);
-  assert.ok((await worker.rpc('photo_finish', { ...finishArgs(publishing), p_manifest: { ...manifest, version: 'changed' } })).error);
-  await call(worker, 'finish', finishArgs(publishing));
+  assert.ok((await publisher.rpc('photo_finish', { ...finishArgs(publishing), p_manifest: { ...manifest, version: 'changed' } })).error);
+  await call(publisher, 'finish', finishArgs(publishing));
   assert.deepEqual(ok(await visitor.from('vehicle_images').select('id')), [{ id: op.image_id }]);
   for (const c of [visitor, staff, admin, worker]) {
     assert.ok((await c.storage.from('vehicle-published').createSignedUrl(publishing.gallery_path, 60)).error);
@@ -173,6 +218,7 @@ module.exports = async function photoLifecycle({ row, users, visitor, ok, sql, c
   assert.ok((await admin.rpc('photo_cleanup_request', { p_bucket: ready.target_bucket, p_path: ready.gallery_path })).error);
   const clean = await call(admin, 'cleanup_request', { p_bucket: publishing.target_bucket, p_path: publishing.gallery_path });
   assert.ok((await admin.rpc('photo_cleanup_claim', { p_claim: clean.id })).error);
+  assert.equal((await publisher.rpc('photo_cleanup_claim', { p_claim: clean.id })).error?.code, '42501');
   const lease = await call(worker, 'cleanup_claim', { p_claim: clean.id });
   assert.ok((await worker.rpc('photo_cleanup_finish', { p_claim: clean.id, p_lease: lease.lease_until, p_failed: false })).error);
   ok(await worker.storage.from(lease.bucket).remove([lease.path]));
