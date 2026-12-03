@@ -5,7 +5,241 @@ export type Database = {
 
   "public": {
           Tables: {
-            "features": {
+            "crm_contact_points": {
+                  Row: {
+                    "contact_id": string,"created_at": string,"id": string,"kind": string,"normalized_value": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "contact_id": string,"created_at"?: string,"id"?: string,"kind": string,"normalized_value": string
+                  }
+                  Update: {
+                    "contact_id"?: string,"created_at"?: string,"id"?: string,"kind"?: string,"normalized_value"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "crm_contact_points_contact_id_fkey"
+      columns: ["contact_id"]
+isOneToOne: false
+      referencedRelation: "crm_contacts"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"crm_contacts": {
+                  Row: {
+                    "created_at": string,"id": string,"name": string,"revision": number,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"name": string,"revision"?: number,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"name"?: string,"revision"?: number,"updated_at"?: string
+                  }
+                  Relationships: [
+
+                  ]
+                },"crm_events": {
+                  Row: {
+                    "action": string,"actor_id": string | null,"contact_id": string | null,"entity": string,"entity_id": string,"from_stage": string | null,"id": string,"occurred_at": string,"opportunity_id": string | null,"request_id": string | null,"to_stage": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "action": string,"actor_id"?: string | null,"contact_id"?: string | null,"entity": string,"entity_id": string,"from_stage"?: string | null,"id"?: string,"occurred_at"?: string,"opportunity_id"?: string | null,"request_id"?: string | null,"to_stage"?: string | null
+                  }
+                  Update: {
+                    "action"?: string,"actor_id"?: string | null,"contact_id"?: string | null,"entity"?: string,"entity_id"?: string,"from_stage"?: string | null,"id"?: string,"occurred_at"?: string,"opportunity_id"?: string | null,"request_id"?: string | null,"to_stage"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "crm_events_actor_id_fkey"
+      columns: ["actor_id"]
+isOneToOne: false
+      referencedRelation: "staff_profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "crm_events_contact_id_fkey"
+      columns: ["contact_id"]
+isOneToOne: false
+      referencedRelation: "crm_contacts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "crm_events_opportunity_id_fkey"
+      columns: ["opportunity_id"]
+isOneToOne: false
+      referencedRelation: "crm_opportunities"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "crm_events_request_id_fkey"
+      columns: ["request_id"]
+isOneToOne: false
+      referencedRelation: "crm_requests"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"crm_interactions": {
+                  Row: {
+                    "actor_id": string | null,"body": string | null,"created_at": string,"direction": string,"id": string,"kind": string,"occurred_at": string,"opportunity_id": string,"outcome": string | null,"request_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actor_id"?: string | null,"body"?: string | null,"created_at"?: string,"direction": string,"id"?: string,"kind": string,"occurred_at"?: string,"opportunity_id": string,"outcome"?: string | null,"request_id"?: string | null
+                  }
+                  Update: {
+                    "actor_id"?: string | null,"body"?: string | null,"created_at"?: string,"direction"?: string,"id"?: string,"kind"?: string,"occurred_at"?: string,"opportunity_id"?: string,"outcome"?: string | null,"request_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "crm_interactions_actor_id_fkey"
+      columns: ["actor_id"]
+isOneToOne: false
+      referencedRelation: "staff_profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "crm_interactions_opportunity_id_fkey"
+      columns: ["opportunity_id"]
+isOneToOne: false
+      referencedRelation: "crm_opportunities"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "crm_interactions_request_id_opportunity_id_fkey"
+      columns: ["request_id","opportunity_id"]
+isOneToOne: false
+      referencedRelation: "crm_requests"
+      referencedColumns: ["id","opportunity_id"]
+    }
+                  ]
+                },"crm_opportunities": {
+                  Row: {
+                    "closed_at": string | null,"contact_id": string,"created_at": string,"first_contacted_at": string | null,"id": string,"loss_reason": string | null,"origin": string,"owner_id": string | null,"revision": number,"stage": string,"updated_at": string,"vehicle_id": string | null,"vehicle_label": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "closed_at"?: string | null,"contact_id": string,"created_at"?: string,"first_contacted_at"?: string | null,"id"?: string,"loss_reason"?: string | null,"origin": string,"owner_id"?: string | null,"revision"?: number,"stage"?: string,"updated_at"?: string,"vehicle_id"?: string | null,"vehicle_label"?: string | null
+                  }
+                  Update: {
+                    "closed_at"?: string | null,"contact_id"?: string,"created_at"?: string,"first_contacted_at"?: string | null,"id"?: string,"loss_reason"?: string | null,"origin"?: string,"owner_id"?: string | null,"revision"?: number,"stage"?: string,"updated_at"?: string,"vehicle_id"?: string | null,"vehicle_label"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "crm_opportunities_contact_id_fkey"
+      columns: ["contact_id"]
+isOneToOne: false
+      referencedRelation: "crm_contacts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "crm_opportunities_owner_id_fkey"
+      columns: ["owner_id"]
+isOneToOne: false
+      referencedRelation: "staff_profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "crm_opportunities_vehicle_id_fkey"
+      columns: ["vehicle_id"]
+isOneToOne: false
+      referencedRelation: "vehicles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"crm_requests": {
+                  Row: {
+                    "entry_point": string,"id": string,"kind": string,"message": string | null,"opportunity_id": string | null,"origin": string,"received_at": string,"reviewed_at": string | null,"reviewed_by": string | null,"status": string,"submitted_email": string | null,"submitted_name": string | null,"submitted_phone": string | null,"vehicle_id": string | null,"vehicle_label": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "entry_point": string,"id"?: string,"kind": string,"message"?: string | null,"opportunity_id"?: string | null,"origin": string,"received_at"?: string,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: string,"submitted_email"?: string | null,"submitted_name"?: string | null,"submitted_phone"?: string | null,"vehicle_id"?: string | null,"vehicle_label"?: string | null
+                  }
+                  Update: {
+                    "entry_point"?: string,"id"?: string,"kind"?: string,"message"?: string | null,"opportunity_id"?: string | null,"origin"?: string,"received_at"?: string,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: string,"submitted_email"?: string | null,"submitted_name"?: string | null,"submitted_phone"?: string | null,"vehicle_id"?: string | null,"vehicle_label"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "crm_requests_opportunity_id_fkey"
+      columns: ["opportunity_id"]
+isOneToOne: false
+      referencedRelation: "crm_opportunities"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "crm_requests_reviewed_by_fkey"
+      columns: ["reviewed_by"]
+isOneToOne: false
+      referencedRelation: "staff_profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "crm_requests_vehicle_id_fkey"
+      columns: ["vehicle_id"]
+isOneToOne: false
+      referencedRelation: "vehicles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"crm_tasks": {
+                  Row: {
+                    "assignee_id": string | null,"created_at": string,"due_at": string,"id": string,"kind": string,"opportunity_id": string,"resolved_at": string | null,"revision": number,"status": string,"title": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "assignee_id"?: string | null,"created_at"?: string,"due_at": string,"id"?: string,"kind": string,"opportunity_id": string,"resolved_at"?: string | null,"revision"?: number,"status"?: string,"title": string
+                  }
+                  Update: {
+                    "assignee_id"?: string | null,"created_at"?: string,"due_at"?: string,"id"?: string,"kind"?: string,"opportunity_id"?: string,"resolved_at"?: string | null,"revision"?: number,"status"?: string,"title"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "crm_tasks_assignee_id_fkey"
+      columns: ["assignee_id"]
+isOneToOne: false
+      referencedRelation: "staff_profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "crm_tasks_opportunity_id_fkey"
+      columns: ["opportunity_id"]
+isOneToOne: false
+      referencedRelation: "crm_opportunities"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"crm_test_drives": {
+                  Row: {
+                    "preferred_from": string | null,"preferred_until": string | null,"request_id": string,"request_kind": string,"revision": number,"scheduled_at": string | null,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "preferred_from"?: string | null,"preferred_until"?: string | null,"request_id": string,"request_kind"?: string,"revision"?: number,"scheduled_at"?: string | null,"status"?: string
+                  }
+                  Update: {
+                    "preferred_from"?: string | null,"preferred_until"?: string | null,"request_id"?: string,"request_kind"?: string,"revision"?: number,"scheduled_at"?: string | null,"status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "crm_test_drives_request_id_request_kind_fkey"
+      columns: ["request_id","request_kind"]
+isOneToOne: false
+      referencedRelation: "crm_requests"
+      referencedColumns: ["id","kind"]
+    }
+                  ]
+                },"crm_trade_ins": {
+                  Row: {
+                    "make": string,"mileage_km": number,"model": string,"request_id": string,"request_kind": string,"year": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "make": string,"mileage_km": number,"model": string,"request_id": string,"request_kind"?: string,"year": number
+                  }
+                  Update: {
+                    "make"?: string,"mileage_km"?: number,"model"?: string,"request_id"?: string,"request_kind"?: string,"year"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "crm_trade_ins_request_id_request_kind_fkey"
+      columns: ["request_id","request_kind"]
+isOneToOne: false
+      referencedRelation: "crm_requests"
+      referencedColumns: ["id","kind"]
+    }
+                  ]
+                },"features": {
                   Row: {
                     "id": string,"name": string
                   }
