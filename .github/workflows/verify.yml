@@ -85,7 +85,7 @@ jobs:
         run: |
           git diff --name-only HEAD^1 HEAD > /tmp/pontocar-changed-paths
           if grep -Eq '^supabase/migrations/[0-9]+_crm_model\.sql$' /tmp/pontocar-changed-paths &&
-             ! grep -Eqv '^([.]github/workflows/verify[.]yml|docs/fase-5-crm(-modelo|-operacoes)?[.]md|src/lib/supabase/database[.]types[.]ts|supabase/migrations/[0-9]+_crm_(model|operations)[.]sql|supabase/tests/crm_(authorization|operations)[.]sql|tests/(supabase[.]integration|crm-concurrency)[.]cjs)$' /tmp/pontocar-changed-paths; then
+             ! grep -Eqv '^([.]github/workflows/verify[.]yml|docs/fase-5-crm(-modelo|-operacoes|-pipeline)?[.]md|src/lib/supabase/database[.]types[.]ts|supabase/migrations/[0-9]+_crm_(model|operations|pipeline)[.]sql|supabase/tests/crm_(authorization|operations|pipeline)[.]sql|tests/(supabase[.]integration|crm-concurrency)[.]cjs)$' /tmp/pontocar-changed-paths; then
             echo 'browser=false' >> "$GITHUB_OUTPUT"
           else
             echo 'browser=true' >> "$GITHUB_OUTPUT"
@@ -108,7 +108,7 @@ jobs:
           path: database.types.ts
           retention-days: 3
       - name: CRM SQL authorization and integrity tests
-        run: npx --yes supabase@3.4.0 test db supabase/tests/crm_authorization.sql supabase/tests/crm_operations.sql
+        run: npx --yes supabase@3.4.0 test db supabase/tests/crm_authorization.sql supabase/tests/crm_operations.sql supabase/tests/crm_pipeline.sql
       - run: diff -q database.types.ts src/lib/supabase/database.types.ts
       - name: Install isolated browser test tooling
         if: steps.scope.outputs.browser == 'true'
