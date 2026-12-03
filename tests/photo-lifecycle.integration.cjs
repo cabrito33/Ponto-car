@@ -96,6 +96,8 @@ module.exports = async function photoLifecycle({ row, users, visitor, ok, sql, c
   const audit = ok(await admin.from('vehicle_activity').select('actor,executor').eq('vehicle_id', row.id).eq('operation', 'PHOTO_INSERT'));
   assert.deepEqual(audit, [{ actor: human.id, executor: technical.id }]);
   assert.deepEqual(ok(await visitor.from('vehicle_images').select('id')), []);
+  assert.deepEqual(ok(await retiredToken.from('vehicle_images').select('id')), [], 'logged-out session cannot read draft metadata');
+  assert.ok((await retiredToken.storage.from(ready.target_bucket).download(ready.gallery_path)).error, 'logged-out session cannot read draft bytes');
 
   const second = await reserve();
   ok(await write(admin, second.source_bucket, second.source_path));

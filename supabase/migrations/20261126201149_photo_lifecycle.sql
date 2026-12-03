@@ -28,7 +28,11 @@ language sql stable security definer set search_path = '' as $$
 $$;
 create or replace function private.is_catalog_admin() returns boolean
 language sql stable security definer set search_path = '' as $$
-  select private.photo_admin(auth.uid())
+  select private.photo_admin(auth.uid()) and exists (
+    select from auth.sessions s where s.user_id=auth.uid()
+      and s.id::text=auth.jwt()->>'session_id'
+      and (s.not_after is null or s.not_after>now())
+  )
 $$;
 
 -- Even public catalogue queries through a signed-in processing session are
@@ -180,14 +184,17 @@ begin
   -- PostgreSQL FOR SHARE conflicts with Auth ban updates and user deletion.
   -- Lock both users in UUID order before locking their dependent records.
   perform 1 from auth.users u where u.id in (actor_id,auth.uid()) order by u.id for share;
+  -- The acting session must remain valid for both human and technical calls.
+  -- Do not require an old human session for work already accepted by the worker.
+  perform 1 from auth.sessions s where s.id=(auth.jwt()->>'session_id')::uuid and s.user_id=auth.uid() for share;
+  if not found then raise insufficient_privilege; end if;
   if worker then
-    perform 1 from auth.sessions s where s.id=(auth.jwt()->>'session_id')::uuid and s.user_id=auth.uid() for share;
-    if not found then raise insufficient_privilege; end if;
     perform 1 from private.photo_processors where user_id=auth.uid() for share;
     if not found or not private.photo_worker() then raise insufficient_privilege; end if;
   end if;
   perform 1 from public.staff_profiles where id=actor_id and active and role='admin' for share;
   if not found or not private.photo_admin(actor_id) then raise insufficient_privilege; end if;
+  if not worker and not private.is_catalog_admin() then raise insufficient_privilege; end if;
 end $$;
 create function private.photo_lock_op(op_id uuid, worker boolean) returns public.photo_operations
 language plpgsql set search_path='' as $$
