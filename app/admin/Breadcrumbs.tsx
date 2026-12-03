@@ -13,7 +13,9 @@ export function Breadcrumbs() {
         ? "Inventário"
         : path === "/admin/atividade"
           ? "Atividade"
-          : "Resumo";
+          : path === "/admin/reconciliacao"
+            ? "Armazenamento e limpeza"
+            : "Resumo";
   return (
     <header>
       <nav className="admin-crumbs" aria-label="Localização">

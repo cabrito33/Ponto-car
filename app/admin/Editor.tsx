@@ -11,28 +11,40 @@ import {
 } from "@/lib/vehicle-form";
 import { publications, publicationLabel } from "@/lib/admin-ui";
 import type { Tables } from "@/lib/supabase/database.types";
+
 export function Editor({
   id,
   vehicle,
   features,
   selected,
+  revisionOverride,
+  onDirtyChange,
+  saveBlocked = false,
+  onSavingChange,
 }: {
   id: string;
   vehicle?: Tables<"vehicles">;
   features: string[];
   selected: string[];
+  revisionOverride?: number;
+  onDirtyChange?: (dirty: boolean) => void;
+  saveBlocked?: boolean;
+  onSavingChange?: (pending: boolean) => void;
 }) {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const saving = useRef(false);
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
+  const currentRevision = revisionOverride ?? vehicle?.revision ?? "";
   return (
     <form
       method="post"
+      onChange={() => onDirtyChange?.(true)}
+      onInput={() => onDirtyChange?.(true)}
       onSubmit={async (e) => {
         e.preventDefault();
-        if (saving.current) return;
+        if (saving.current || saveBlocked) return;
         const el = e.currentTarget.elements.namedItem(
           "publication",
         ) as HTMLSelectElement | null;
@@ -51,10 +63,12 @@ export function Editor({
           return;
         const form = new FormData(e.currentTarget);
         saving.current = true;
+        onSavingChange?.(true);
         setPending(true);
         try {
           const result = await save(form);
           if (result.id) {
+            onDirtyChange?.(false);
             window.location.assign(
               "/admin/viaturas/" + result.id + "/editar?guardado=1",
             );
@@ -65,11 +79,12 @@ export function Editor({
           setError("Não foi possível guardar. Verifique a ligação.");
         }
         saving.current = false;
+        onSavingChange?.(false);
         setPending(false);
       }}
     >
       <input type="hidden" name="id" value={id} />
-      <input type="hidden" name="revision" value={vehicle?.revision ?? ""} />
+      <input type="hidden" name="revision" value={currentRevision} />
       {Object.entries(groups).map(([group, keys]) => (
         <fieldset key={group}>
           <legend>{group}</legend>
@@ -164,7 +179,8 @@ export function Editor({
           {error}
         </p>
       )}
-      <button type="submit" disabled={pending || !ready}>
+      {saveBlocked && <p className="admin-note">Resolva as alterações ou o conflito na secção de fotografias antes de guardar a ficha.</p>}
+      <button type="submit" disabled={pending || !ready || saveBlocked}>
         {pending
           ? "A guardar…"
           : vehicle

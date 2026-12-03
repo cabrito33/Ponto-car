@@ -6,6 +6,7 @@ type Props = { cars: Vehicle[]; demo: boolean };
 import Link from 'next/link';
 
 import { formatPrice, formatKm } from '@/lib/data';
+import { CarCover } from '@/components/cars/CarCover';
 import { CarCard } from '@/components/cars/CarCard';
 import { useCarSelection } from '@/components/cars/CarSelection';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -27,7 +28,7 @@ export default function SelectionContent({ cars, demo }: Props) {
         {selected.length > 0 && <div className="overflow-x-auto rounded-2xl border border-line" tabIndex={0} role="region" aria-label="Tabela de comparação, deslocável na horizontal">
           <table className="w-full text-sm text-left bg-bg-2">
             <caption className="text-left p-4 text-text-muted">{demo ? "Dados de demonstração; não constituem ofertas comerciais." : "Características das viaturas selecionadas."}</caption>
-            <thead><tr><th scope="col" className="p-4">Característica</th>{selected.map(car => <th scope="col" className="p-4 min-w-48" key={car.id}><Link href={`/stock/${car.slug}`} className="underline">{car.marca} {car.modelo}</Link><button type="button" className="block mt-3 underline text-text-muted" onClick={() => toggleComparison(car.id)} aria-label={`Retirar ${car.marca} ${car.modelo} da comparação`}>Retirar</button></th>)}</tr></thead>
+            <thead><tr><th scope="col" className="p-4">Característica</th>{selected.map(car => <th scope="col" className="p-4 min-w-48" key={car.id}><div className="relative w-36 aspect-[4/3] overflow-hidden rounded-lg bg-bg-3 mb-3"><CarCover car={car} demo={demo} sizes="144px" className="object-contain" /></div><Link href={`/stock/${car.slug}`} className="underline">{car.marca} {car.modelo}</Link><button type="button" className="block mt-3 underline text-text-muted" onClick={() => toggleComparison(car.id)} aria-label={`Retirar ${car.marca} ${car.modelo} da comparação`}>Retirar</button></th>)}</tr></thead>
             <tbody>{(['Preço', 'Ano', 'Quilómetros', 'Combustível', 'Caixa', 'Estado'] as const).map(label => <tr key={label} className="border-t border-line"><th scope="row" className="p-4">{label}</th>{selected.map(car => <td className="p-4" key={car.id}>{({ Preço: formatPrice(car.preco), Ano: car.ano, Quilómetros: formatKm(car.km), Combustível: car.combustivel, Caixa: car.caixa, Estado: car.estado })[label]}</td>)}</tr>)}</tbody>
           </table>
         </div>}

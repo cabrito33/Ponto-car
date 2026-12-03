@@ -79,8 +79,8 @@ export default async function CarDetailPage({ params }: Props) {
       <div className="container mx-auto px-6 sm:px-8 py-[clamp(40px,6vh,72px)] flex-1 max-w-[1320px]">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-16">
           {/* Main Gallery & Specs (Colunas 1 & 2) */}
-          <div className="lg:col-span-2 space-y-8">
-            <CarGallery photos={car.imagens.map((src) => ({ src, alt: car.imagemAlt || `${car.marca} ${car.modelo} — fotografia` }))} />
+          <div className="min-w-0 lg:col-span-2 space-y-8">
+            <CarGallery photos={car.fotos ?? car.imagens.map((src) => ({ src, alt: car.imagemAlt || `${car.marca} ${car.modelo} — fotografia` }))} />
 
             {/* Ficha Técnica Rápida */}
             <div className="bg-bg-2 rounded-3xl p-6 sm:p-8 shadow-card border border-line">

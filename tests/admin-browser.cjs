@@ -79,6 +79,7 @@ module.exports = async function adminBrowser(site, account, admin, staff) {
     assert.equal((await fetch(site + "/stock/" + initial.slug)).status, 200);
     assert.equal((await admin.rpc("save_vehicle", args)).error?.code, "40001");
     assert.ok((await (await fetch(site)).text()).includes(initial.slug));
+    await require('./photo-manager-browser.cjs')({ browser, owner: page, site, account, id, slug: initial.slug });
     await page.locator("[name=estado]").selectOption("Vendido");
     await save();
     assert.ok(!(await (await fetch(site)).text()).includes(initial.slug));

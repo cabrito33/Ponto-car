@@ -10,6 +10,14 @@ export const changes = {
   INSERT: "Criação",
   UPDATE: "Alteração",
   DELETE: "Eliminação",
+  PHOTO_INSERT: "Fotografia adicionada",
+  PHOTO_UPDATE: "Fotografia atualizada",
+  PHOTO_DELETE: "Fotografia removida",
+};
+export const photoStates = {
+  legacy: "Legado (privado)",
+  ready: "Rascunho validado",
+  published: "Publicado",
 };
 export const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export const money = (v: number) =>

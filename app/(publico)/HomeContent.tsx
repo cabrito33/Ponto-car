@@ -29,6 +29,7 @@ import { matchesModel } from '@/lib/data';
 import { formatPrice, formatKm } from '@/lib/data';
 import { LocationLink } from '@/components/common/LocationLink';
 import { CarCard } from '@/components/cars/CarCard';
+import { CarPhotoPlaceholder } from '@/components/cars/CarPhotoPlaceholder';
 import { BrandSurface } from '@/components/ui/BrandSurface';
 import { Button } from '@/components/ui/Button';
 
@@ -38,6 +39,8 @@ export default function HomeContent({ cars, demo }: Props) {
   const [budget, setBudget] = useState(15000);
   const [carouselIndex, setCarouselIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
+  const [failedHeroSrc, setFailedHeroSrc] = useState<string | null>(null);
+  const [failedEditorialSrc, setFailedEditorialSrc] = useState<string | null>(null);
 
   // Featured cars for hero carousel (demonstration data)
   const featuredCars = useMemo(
@@ -309,16 +312,24 @@ export default function HomeContent({ cars, demo }: Props) {
                           WebkitMaskImage: 'linear-gradient(to right, transparent 0%, black 8%, black 92%, transparent 100%)',
                         }}
                       >
-                        <Image
-                          unoptimized={!demo}
-                          src={currentHeroCar.imagens[0] || '/logo-dark.svg'}
-                          alt={currentHeroCar.imagemAlt || `${currentHeroCar.marca} ${currentHeroCar.modelo}`}
-                          fill
-                          priority
-                          sizes="(min-width: 1280px) 540px, 42vw"
-                          quality={85}
-                          className="object-cover object-[center_60%] scale-[1.02] transition-transform duration-700 ease-out group-hover/hero:scale-105"
-                        />
+                        {(() => {
+                          const heroPhoto = currentHeroCar.fotos?.[0] ?? (currentHeroCar.imagens[0] ? { src: currentHeroCar.imagens[0], alt: currentHeroCar.imagemAlt || `${currentHeroCar.marca} ${currentHeroCar.modelo}` } : undefined);
+                          return heroPhoto && failedHeroSrc !== heroPhoto.src ? (
+                            <Image
+                              unoptimized={!demo}
+                              src={heroPhoto.src}
+                              alt={heroPhoto.alt}
+                              fill
+                              priority
+                              sizes="(min-width: 1280px) 540px, 42vw"
+                              quality={85}
+                              className="object-cover object-[center_60%] scale-[1.02] transition-transform duration-700 ease-out group-hover/hero:scale-105"
+                              onError={() => setFailedHeroSrc(heroPhoto.src)}
+                            />
+                          ) : (
+                            <CarPhotoPlaceholder label="Sem fotografia" />
+                          );
+                        })()}
                       </div>
 
                       {/* Vinheta subtil nas bordas */}
@@ -428,23 +439,28 @@ export default function HomeContent({ cars, demo }: Props) {
                         {nextCars.length > 0 && (
                           <div className="hidden min-[1600px]:flex [@media(min-height:900px)]:flex items-center gap-1.5">
                             <span className="text-[10px] text-text-muted mr-1">A seguir:</span>
-                            {nextCars.map(({ car: nextCar, index }) => (
-                              <button
-                                key={nextCar.id}
-                                onClick={() => setCarouselIndex(index)}
-                                aria-label={`Mudar para ${nextCar.marca} ${nextCar.modelo}`}
-                                className="relative w-7 h-5 rounded-md overflow-hidden border border-line hover:border-brand transition-all opacity-70 hover:opacity-100 flex-shrink-0"
-                              >
-                                <Image
-                                  unoptimized={!demo}
-                          src={nextCar.imagens[0] || '/logo-dark.svg'}
-                                  alt=""
-                                  fill
-                                  sizes="28px"
-                                  className="object-cover"
-                                />
-                              </button>
-                            ))}
+                            {nextCars.map(({ car: nextCar, index }) => {
+                              const thumbSrc = nextCar.fotos?.[0]?.thumbnail ?? nextCar.imagens[0];
+                              return (
+                                <button
+                                  key={nextCar.id}
+                                  onClick={() => setCarouselIndex(index)}
+                                  aria-label={`Mudar para ${nextCar.marca} ${nextCar.modelo}`}
+                                  className="relative w-7 h-5 rounded-md overflow-hidden border border-line hover:border-brand transition-all opacity-70 hover:opacity-100 flex-shrink-0 bg-bg-3"
+                                >
+                                  {thumbSrc && (
+                                    <Image
+                                      unoptimized={!demo}
+                                      src={thumbSrc}
+                                      alt=""
+                                      fill
+                                      sizes="28px"
+                                      className="object-cover"
+                                    />
+                                  )}
+                                </button>
+                              );
+                            })}
                           </div>
                         )}
                       </div>
@@ -710,14 +726,22 @@ export default function HomeContent({ cars, demo }: Props) {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-0">
               {/* Foto 60% */}
               <div className="lg:col-span-7 relative aspect-[4/3] lg:aspect-auto w-full min-h-[320px] lg:min-h-[460px] overflow-hidden bg-bg-3">
-                <Image
-                  unoptimized={!demo}
-                          src={editorialCar.imagens[0] || '/logo-dark.svg'}
-                  alt={editorialCar.imagemAlt || `${editorialCar.marca} ${editorialCar.modelo}`}
-                  fill
-                  sizes="(max-width: 1024px) 100vw, 60vw"
-                  className="object-cover object-center scale-[1.08] hover:scale-110 transition-transform duration-700"
-                />
+                {(() => {
+                  const edPhoto = editorialCar.fotos?.[0] ?? (editorialCar.imagens[0] ? { src: editorialCar.imagens[0], alt: editorialCar.imagemAlt || `${editorialCar.marca} ${editorialCar.modelo}` } : undefined);
+                  return edPhoto && failedEditorialSrc !== edPhoto.src ? (
+                    <Image
+                      unoptimized={!demo}
+                      src={edPhoto.src}
+                      alt={edPhoto.alt}
+                      fill
+                      sizes="(max-width: 1024px) 100vw, 60vw"
+                      className="object-cover object-center scale-[1.08] hover:scale-110 transition-transform duration-700"
+                      onError={() => setFailedEditorialSrc(edPhoto.src)}
+                    />
+                  ) : (
+                    <CarPhotoPlaceholder label="Sem fotografia" />
+                  );
+                })()}
                 <div className="absolute top-4 left-4 z-10">
                   <span className="px-3.5 py-1.5 bg-brand text-white text-xs font-bold uppercase tracking-wider rounded-full shadow-brand-sm">
                     {demo ? "Demonstração" : "Em destaque"}
