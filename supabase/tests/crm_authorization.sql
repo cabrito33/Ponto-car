@@ -1,0 +1,96 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+set local search_path = public, extensions;
+select no_plan();
+select has_table('public', 'crm_contacts', 'o esquema CRM foi instalado');
+
+-- ID de perfil, papel e sessão são fictícios. Os claims são injetados
+-- pelo operador do teste para exercer o mesmo papel PostgreSQL da Data API.
+insert into auth.users (id, email)
+select ('10000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid,
+       'crm-test-' || n || '@example.test'
+from generate_series(1, 6) n;
+insert into public.staff_profiles (id, name, role, active)
+select id, 'Fixture CRM', case when email like 'crm-test-1@%' then 'staff' else 'admin' end,
+       email not like 'crm-test-4@%'
+from auth.users where email like 'crm-test-%@example.test';
+insert into private.photo_processors (user_id, publication_only) values
+  ('10000000-0000-4000-8000-000000000005', false),
+  ('10000000-0000-4000-8000-000000000006', true);
+insert into auth.sessions (id, user_id, aal)
+select ('20000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid,
+       ('10000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid,
+       (case when n = 2 then 'aal1' else 'aal2' end)::auth.aal_level
+from generate_series(1, 6) n;
+
+insert into public.crm_contacts (id, name) values ('30000000-0000-4000-8000-000000000001', 'Contacto fictício');
+insert into public.crm_contact_points (contact_id, kind, normalized_value)
+values ('30000000-0000-4000-8000-000000000001', 'email', 'contacto@example.test');
+insert into public.crm_opportunities (id, contact_id, origin)
+values ('40000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000001', 'phone');
+insert into public.crm_requests (kind, origin, entry_point, submitted_name, submitted_email)
+values ('general', 'site', 'contact', 'Pedido fictício', 'pedido@example.test');
+insert into public.crm_interactions (opportunity_id, kind, direction, body)
+values ('40000000-0000-4000-8000-000000000001', 'note', 'internal', 'Nota fictícia');
+insert into public.crm_tasks (opportunity_id, kind, title, due_at)
+values ('40000000-0000-4000-8000-000000000001', 'follow_up', 'Tarefa fictícia', now());
+
+create function pg_temp.crm_claims(n integer, level text, sid integer default null)
+returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', jsonb_build_object(
+    'role', 'authenticated',
+    'sub', '10000000-0000-4000-8000-' || lpad(n::text, 12, '0'),
+    'session_id', '20000000-0000-4000-8000-' || lpad(coalesce(sid,n)::text,12,'0'),
+    'aal', level)::text, true);
+end;
+$$;
+
+set local role anon;
+select throws_ok('select * from public.crm_contacts', '42501', null, 'visitante não pode ler contactos');
+select throws_ok($$insert into public.crm_requests (kind, origin, entry_point) values ('general','site','contact')$$,
+                 '42501', null, 'visitante não pode contornar a futura entrada pública');
+reset role;
+
+set local role authenticated;
+do $$ begin perform pg_temp.crm_claims(1, 'aal2'); end $$;
+select is((select count(*) from public.crm_contacts), 0::bigint, 'funcionário AAL2 sem acesso');
+select is((select count(*) from public.crm_requests), 0::bigint, 'funcionário não vê a triagem');
+do $$ begin perform pg_temp.crm_claims(2, 'aal1'); end $$;
+select is((select count(*) from public.crm_contacts), 0::bigint, 'administrador AAL1 sem acesso');
+do $$ begin perform pg_temp.crm_claims(3, 'aal2'); end $$;
+select is((select count(*) from public.crm_contacts), 1::bigint, 'administrador AAL2 lê contactos');
+select is((select count(*) from public.crm_contact_points), 1::bigint, 'administrador AAL2 lê canais');
+select is((select count(*) from public.crm_requests), 1::bigint, 'administrador AAL2 lê triagem');
+select is((select count(*) from public.crm_opportunities), 1::bigint, 'administrador AAL2 lê oportunidades');
+select is((select count(*) from public.crm_interactions), 1::bigint, 'administrador AAL2 lê interações');
+select is((select count(*) from public.crm_tasks), 1::bigint, 'administrador AAL2 lê tarefas');
+select ok((select count(*) >= 3 from public.crm_events), 'administrador AAL2 lê auditoria');
+select unlike((select string_agg(to_jsonb(e)::text, ' ') from public.crm_events e),
+              '%fictíci%', 'auditoria não replica conteúdos pessoais');
+select throws_ok($$insert into public.crm_contacts (name) values ('Fixture')$$,
+                 '42501', null, 'escrita direta bloqueada mesmo em AAL2');
+select throws_ok($$update public.crm_opportunities set stage = 'won'$$,
+                 '42501', null, 'alteração direta de pipeline bloqueada');
+select throws_ok('delete from public.crm_events', '42501', null, 'auditoria não é eliminável pela API');
+select throws_ok('select * from private.crm_retention_rules', '42501', null, 'configuração de retenção privada');
+do $$ begin perform pg_temp.crm_claims(2, 'aal2'); end $$;
+select is((select count(*) from public.crm_contacts), 0::bigint, 'claim AAL2 não basta com sessão AAL1');
+do $$ begin perform pg_temp.crm_claims(3, 'aal2', 4); end $$;
+select is((select count(*) from public.crm_contacts), 0::bigint, 'sessão de outro utilizador é recusada');
+do $$ begin perform pg_temp.crm_claims(4, 'aal2'); end $$;
+select is((select count(*) from public.crm_contacts), 0::bigint, 'perfil administrativo desativado é recusado');
+do $$ begin perform pg_temp.crm_claims(5, 'aal2'); end $$;
+select is((select count(*) from public.crm_requests), 0::bigint, 'processador de fotografias sem acesso mesmo com perfil admin');
+do $$ begin perform pg_temp.crm_claims(6, 'aal2'); end $$;
+select is((select count(*) from public.crm_contact_points), 0::bigint, 'processador só de publicação sem acesso');
+reset role;
+
+delete from auth.sessions where id = '20000000-0000-4000-8000-000000000003';
+set local role authenticated;
+do $$ begin perform pg_temp.crm_claims(3, 'aal2'); end $$;
+select is((select count(*) from public.crm_contacts), 0::bigint, 'sessão revogada invalida o token anterior para o CRM');
+reset role;
+
+select * from finish();
+rollback;

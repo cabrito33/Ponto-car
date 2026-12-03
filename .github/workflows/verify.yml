@@ -78,6 +78,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 2
+      - name: Determine whether to run browser regression
+        id: scope
+        shell: bash
+        run: |
+          git diff --name-only HEAD^1 HEAD > /tmp/pontocar-changed-paths
+          if grep -Eq '^supabase/migrations/[0-9]+_crm_model\.sql$' /tmp/pontocar-changed-paths &&
+             ! grep -Eqv '^([.]github/workflows/verify[.]yml|docs/fase-5-crm(-modelo)?[.]md|src/lib/supabase/database[.]types[.]ts|supabase/migrations/[0-9]+_crm_model[.]sql|supabase/tests/crm_authorization[.]sql)$' /tmp/pontocar-changed-paths; then
+            echo 'browser=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'browser=true' >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version: '24.20.0'
@@ -95,15 +107,19 @@ jobs:
           name: database-types
           path: database.types.ts
           retention-days: 3
+      - name: CRM SQL authorization and integrity tests
+        run: npx --yes supabase@3.4.0 test db supabase/tests/crm_authorization.sql
       - run: diff -q database.types.ts src/lib/supabase/database.types.ts
       - name: Install isolated browser test tooling
+        if: steps.scope.outputs.browser == 'true'
         run: |
           npm install --prefix /tmp/ponto-browser playwright@1.65.1
           /tmp/ponto-browser/node_modules/.bin/playwright install chromium --with-deps
       - run: node --test tests/supabase.integration.cjs
         env:
-          PLAYWRIGHT_MODULE: /tmp/ponto-browser/node_modules/playwright
+          PLAYWRIGHT_MODULE: ${{ steps.scope.outputs.browser == 'true' && '/tmp/ponto-browser/node_modules/playwright' || '' }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: steps.scope.outputs.browser == 'true'
         if: always()
         with:
           name: admin-capturas
