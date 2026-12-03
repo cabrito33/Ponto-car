@@ -27,7 +27,8 @@ end;
 $$;
 insert into public.vehicles (id,slug,marca,modelo,ano,mes,km,preco,combustivel,caixa,cor,segmento,portas,lugares,publication)
 values ('63000000-0000-4000-8000-000000000001','crm-pipeline-fixture','Marca','Modelo',2020,1,1,1,
- 'Gasolina','Manual','QA','QA',4,4,'published');
+ 'Gasolina','Manual','QA','QA',4,4,'draft');
+update public.vehicles set publication='published' where id='63000000-0000-4000-8000-000000000001';
 insert into public.crm_contacts (id,name) values ('64000000-0000-4000-8000-000000000001','Contacto QA');
 insert into public.crm_opportunities (id,contact_id,origin,vehicle_id,vehicle_label,created_at)
 values ('65000000-0000-4000-8000-000000000001','64000000-0000-4000-8000-000000000001','phone',
@@ -146,9 +147,14 @@ select is(pg_temp.move_pipeline(4,1,'lost','price'),2::bigint,'negociação pode
 select is(pg_temp.move_pipeline(5,1,'lost','unavailable'),2::bigint,'proposta pode ser perdida');
 select is((select status from public.crm_tasks where title='Perda QA'),'cancelled','perda cancela tarefa aberta');
 select throws_ok($$select pg_temp.move_pipeline(2,2,'contacted')$$,'55000',null,'perdido não reabre');
+select ok(pg_temp.log_pipeline(7,2,'call','inbound','reached',null,clock_timestamp(),2) ? 'interaction_id',
+  'contacto posterior à perda fica no histórico');
+select ok((select stage='lost' and first_contacted_at is null and revision=2
+  from public.crm_opportunities where id='65000000-0000-4000-8000-000000000002'),
+  'contacto posterior ao fecho não altera a data de primeiro contacto');
 
 reset role;
-select ok((select estado='Disponível' and publication='published' and revision=1 from public.vehicles
+select ok((select estado='Disponível' and publication='published' and revision=2 from public.vehicles
   where id='63000000-0000-4000-8000-000000000001'),'fecho não altera estado, publicação ou revisão de inventário');
 insert into private.crm_contact_holds (contact_id,case_ref,review_at)
 values ('64000000-0000-4000-8000-000000000001','QA',now());

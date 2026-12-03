@@ -102,6 +102,37 @@ module.exports = async function assertCrmConcurrency({ container, sql }) {
     assert.equal(sql("select count(*) from public.crm_interactions where request_id='" + request + "'"), '1');
     assert.equal(sql("select count(*) from public.crm_tasks t join public.crm_requests r on r.opportunity_id=t.opportunity_id where r.id='" + request + "'"), '1');
 
+    const opportunity = JSON.parse(accepted.rows[0]).opportunity_id;
+    assert.match(opportunity, /^[a-f0-9-]{36}$/);
+    const occurred = sql('select clock_timestamp()::text');
+    assert.match(occurred, /^[0-9:. +\-]+$/);
+    const record = "select public.crm_record_interaction('" + randomUUID() + "','" + opportunity +
+      "',1,'call','outbound','reached',null,'" + occurred + "')";
+    const logFirst = connection('log-first', record, { hold: true });
+    await logFirst.ready();
+    const logRetry = connection('log-retry', record);
+    await waiting(logRetry);
+    logFirst.finish('commit');
+    const [logged, loggedAgain] = await Promise.all([logFirst.done, logRetry.done]);
+    assert.equal(logged.code, 0, logged.stderr);
+    assert.equal(loggedAgain.code, 0, loggedAgain.stderr);
+    assert.deepEqual(JSON.parse(logged.rows[0]), JSON.parse(loggedAgain.rows[0]));
+    assert.equal(sql("select count(*) from public.crm_interactions where opportunity_id='" + opportunity + "' and kind='call'"), '1');
+
+    const transition = (revision, stage, reason = 'null') =>
+      "select public.crm_transition_opportunity('" + opportunity + "'," + revision + ",'" + stage + "'," + reason + ",false)";
+    const moveFirst = connection('move-first', transition(2, 'contacted'), { hold: true });
+    await moveFirst.ready();
+    const moveSecond = connection('move-second', transition(2, 'lost', "'other'"));
+    await waiting(moveSecond);
+    moveFirst.finish('commit');
+    assert.equal((await moveFirst.done).code, 0);
+    const stale = await moveSecond.done;
+    assert.notEqual(stale.code, 0);
+    assert.match(stale.stderr, /40001/);
+    assert.equal(sql("select stage || ':' || revision from public.crm_opportunities where id='" + opportunity + "'"), 'contacted:3');
+    assert.equal(sql("select count(*) from public.crm_events where opportunity_id='" + opportunity + "' and to_stage is not null"), '1');
+
     const createFirst = connection('create-first', create(sharedEmail), { hold: true });
     await createFirst.ready();
     const createSecond = connection('create-second', create(sharedEmail));
@@ -117,12 +148,18 @@ module.exports = async function assertCrmConcurrency({ container, sql }) {
       { administrator: false, hold: true });
     await revoke.ready();
     const blocked = connection('after-revocation', create(revokedEmail));
+    const blockedTransition = connection('pipeline-revoked', transition(3, 'lost', "'other'"));
     await waiting(blocked);
+    await waiting(blockedTransition);
     revoke.finish('commit');
     assert.equal((await revoke.done).code, 0);
     const revoked = await blocked.done;
     assert.notEqual(revoked.code, 0);
     assert.match(revoked.stderr, /42501/);
+    const revokedTransition = await blockedTransition.done;
+    assert.notEqual(revokedTransition.code, 0);
+    assert.match(revokedTransition.stderr, /42501/);
+    assert.equal(sql("select stage from public.crm_opportunities where id='" + opportunity + "'"), 'contacted');
     assert.equal(sql("select count(*) from public.crm_contact_points where normalized_value='" + revokedEmail + "'"), '0');
   } finally {
     for (const command of commands) command.finish('rollback');

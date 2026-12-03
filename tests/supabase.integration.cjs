@@ -52,7 +52,7 @@ test('fresh local stack: migrations, Data API, Storage, SSR catalogue and staff 
     users[role] = { email, password, client, id:user.id };
   }
   const admin = users.admin.client, staff = users.staff.client;
-  await t.test('CRM PostgreSQL concurrent triage, duplicate creation and revocation', async () => {
+  await t.test('CRM PostgreSQL concurrent triage, duplicate creation, pipeline, interaction replay and revocation', async () => {
     await require('./crm-concurrency.cjs')({ container, sql });
   });
   await t.test('CRM Data API denies visitor intake and AAL1 reads and writes', async () => {
@@ -61,6 +61,13 @@ test('fresh local stack: migrations, Data API, Storage, SSR catalogue and staff 
       const request = { kind:'general', origin:'site', entry_point:'contact', submitted_name:'Fixture CRM', submitted_email:'crm-api@example.invalid' };
       assert.equal((await visitor.from('crm_requests').select('id')).error?.code, '42501');
       assert.equal((await visitor.rpc('crm_find_contacts', { p_email:request.submitted_email, p_phone:null })).error?.code, '42501');
+      const transition = { p_opportunity_id:randomUUID(), p_expected_revision:1, p_stage:'contacted', p_loss_reason:null, p_confirm_won:false };
+      const interaction = { p_operation_id:randomUUID(), p_opportunity_id:transition.p_opportunity_id, p_expected_revision:1,
+        p_kind:'note',p_direction:'internal',p_outcome:null,p_body:'Fixture CRM',p_occurred_at:new Date().toISOString() };
+      for (const client of [visitor, staff, admin, users.processor.client, users.publisher.client]) {
+        assert.equal((await client.rpc('crm_transition_opportunity', transition)).error?.code, '42501');
+        assert.equal((await client.rpc('crm_record_interaction', interaction)).error?.code, '42501');
+      }
       for (const client of [staff, admin, users.processor.client, users.publisher.client]) {
         assert.deepEqual(ok(await client.from('crm_requests').select('id')), []);
         assert.equal((await client.rpc('crm_find_contacts', { p_email:request.submitted_email, p_phone:null })).error?.code, '42501');
