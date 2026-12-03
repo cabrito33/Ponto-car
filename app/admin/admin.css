@@ -353,6 +353,13 @@
 .admin-checkbox-inline input {
   width: auto !important;
 }
+.admin-checkbox-inline > span,
+.admin-reconcile,
+.admin-reconcile .admin-card,
+.admin-reconcile .admin-row,
+.admin-reconcile .admin-row > * {
+  min-width: 0;
+}
 .admin-reconcile .admin-row,
 .admin-reconcile code {
   overflow-wrap: anywhere;

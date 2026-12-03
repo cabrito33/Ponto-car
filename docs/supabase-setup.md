@@ -44,16 +44,18 @@ Documentação oficial consultada para esta implementação. [SSR e cookies no N
 
 A Fase 3 acrescenta uma migration incremental para gestão transacional e auditoria. Confirmar o limite de login em Auth e rever o requisito de MFA antes de disponibilizar o painel comercial. [Operação da Fase 3](fase-3-admin.md)
 
-## Identidade de processamento — Fase 4
+## Identidades técnicas — Fase 4
 
-Não aplicar estes passos a um projeto comercial durante a validação desta PR. No ambiente descartável, os testes provisionam a identidade automaticamente; num futuro Preview dedicado, cabe ao operador confirmar o projeto e executar o provisionamento.
+Não aplicar estes passos a um projeto comercial durante a validação desta PR. No ambiente descartável, os testes provisionam as identidades automaticamente; num futuro Preview dedicado, cabe ao operador confirmar o projeto e executar o provisionamento.
 
-1. Aplicar todas as migrations, incluindo photo_lifecycle, e manter o esquema private fora dos esquemas Data API.
-2. Criar uma conta Auth técnica dedicada, com palavra-passe aleatória guardada num gestor de segredos. Não criar perfil staff_profiles para essa conta e não lhe atribuir função admin.
-3. Confirmar o UUID da conta e inserir exclusivamente esse UUID em private.photo_processors(user_id) através do operador da base. A tabela não tem permissões de escrita para clientes.
-4. Configurar PHOTO_PROCESSOR_EMAIL e PHOTO_PROCESSOR_PASSWORD apenas nas variáveis do servidor do ambiente correto. Não usar prefixo NEXT_PUBLIC, não guardar os valores em ficheiros versionados nem em comandos que os imprimam. Usar a publishable key do próprio projeto; não usar service_role na aplicação.
-5. Executar os testes de privilégios negativos e o upload/publicação/retirada num ambiente isolado. Confirmar que um funcionário comum, um administrador humano e a identidade técnica têm âmbitos diferentes.
-6. Verificar os limites Auth do projeto para o login técnico. O cliente do servidor agrega logins concorrentes e usa cache temporária de token; falhas de configuração devem permanecer fechadas, sem fallback privilegiado.
+1. Aplicar todas as migrations, incluindo photo_lifecycle e a separação de autoridade de publicação, e manter o esquema private fora dos esquemas Data API.
+2. Criar duas contas Auth técnicas distintas, com palavras-passe aleatórias guardadas num gestor de segredos: uma para processamento/staging/limpeza (`PHOTO_PROCESSOR_*`) e outra para publicação (`PHOTO_PUBLISHER_*`). Não criar perfil staff_profiles para estas contas e não lhes atribuir função admin.
+3. Confirmar os UUIDs das contas e inserir cada UUID exclusivamente na respetiva tabela (`private.photo_processors(user_id)` e `private.photo_publishers(user_id)`) através do operador da base. Estas tabelas não têm permissões de escrita para clientes.
+4. Configurar `PHOTO_PROCESSOR_EMAIL`, `PHOTO_PROCESSOR_PASSWORD`, `PHOTO_PUBLISHER_EMAIL` e `PHOTO_PUBLISHER_PASSWORD` apenas nas variáveis do servidor do ambiente correto. Não usar prefixo NEXT_PUBLIC, não guardar os valores em ficheiros versionados nem em comandos que os imprimam. Usar a publishable key do próprio projeto; não usar service_role na aplicação.
+5. Executar os testes de privilégios negativos e o upload/publicação/retirada num ambiente isolado. Confirmar que um funcionário comum, um administrador humano, o processador e o publicador têm âmbitos diferentes (o processador não consegue publicar nem alterar fotografias aprovadas; o publicador está restrito à publicação).
+6. Verificar os limites Auth do projeto para os logins técnicos. O cliente do servidor agrega logins concorrentes e usa cache temporária de token; falhas de configuração devem permanecer fechadas, sem fallback privilegiado.
+
+**Riscos residuais identificados**: a separação reduz o impacto caso uma das identidades seja comprometida isoladamente, mas o compromisso simultâneo das duas credenciais técnicas ou a atribuição indevida de ambos os papéis ao mesmo `user_id` restaura a capacidade completa de processamento e publicação; além disso, as credenciais técnicas continuam sujeitas a rotação periódica, revogação de sessões e limites de taxa do Supabase Auth.
 
 Para revogação/rotação, consultar [Storage lifecycle](storage-lifecycle.md). Retirar membership técnico e revogar sessões antes de abandonar uma credencial. A atualização de configuração remota deve ser autorizada separadamente; não foi executada durante esta implementação.
 
