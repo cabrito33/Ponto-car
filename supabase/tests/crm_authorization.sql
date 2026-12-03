@@ -86,11 +86,49 @@ do $$ begin perform pg_temp.crm_claims(6, 'aal2'); end $$;
 select is((select count(*) from public.crm_contact_points), 0::bigint, 'processador só de publicação sem acesso');
 reset role;
 
+select throws_ok($$insert into public.crm_requests (kind, origin, entry_point) values ('general','site','contact')$$,
+                 '23514', null, 'pedido pendente precisa de nome e de um canal');
+select throws_ok($$update public.crm_opportunities set stage = 'lost'$$,
+                 '23514', null, 'perda exige motivo e data');
+select throws_ok($$insert into public.crm_interactions (opportunity_id, kind, direction)
+                 values ('40000000-0000-4000-8000-000000000001', 'note', 'internal')$$,
+                 '23514', null, 'nota interna exige conteúdo');
+select throws_ok($$insert into public.crm_trade_ins (request_id, make, model, year, mileage_km)
+                 select id, 'Marca', 'Modelo', 2020, 100 from public.crm_requests$$,
+                 '23503', null, 'detalhe de retoma exige pedido do tipo correspondente');
+select is((select count(*) from private.crm_retention_rules), 0::bigint, 'sem prazos definidos pela migration');
+
+update public.crm_opportunities
+set stage = 'lost', closed_at = now(), loss_reason = 'other'
+where id = '40000000-0000-4000-8000-000000000001';
+select is((select revision from public.crm_opportunities), 2::bigint, 'alteração avança revisão');
+select is((select to_stage from public.crm_events where from_stage = 'new'), 'lost', 'auditoria regista a transição');
+
+insert into private.crm_contact_holds (contact_id, case_ref, review_at)
+values ('30000000-0000-4000-8000-000000000001', 'case-fixture', now());
+select throws_ok('delete from public.crm_contacts', '23503', null, 'retenção excecional bloqueia eliminação do contacto');
+delete from private.crm_contact_holds;
+
+update auth.sessions set not_after = now() - interval '1 minute'
+where id = '20000000-0000-4000-8000-000000000003';
+set local role authenticated;
+do $$ begin perform pg_temp.crm_claims(3, 'aal2'); end $$;
+select is((select count(*) from public.crm_contacts), 0::bigint, 'sessão expirada é recusada');
+reset role;
+
 delete from auth.sessions where id = '20000000-0000-4000-8000-000000000003';
 set local role authenticated;
 do $$ begin perform pg_temp.crm_claims(3, 'aal2'); end $$;
 select is((select count(*) from public.crm_contacts), 0::bigint, 'sessão revogada invalida o token anterior para o CRM');
 reset role;
+
+delete from public.crm_contacts where id = '30000000-0000-4000-8000-000000000001';
+select is((select count(*) from public.crm_contact_points), 0::bigint, 'eliminação remove canais');
+select is((select count(*) from public.crm_opportunities), 0::bigint, 'eliminação remove oportunidades');
+select is((select count(*) from public.crm_interactions), 0::bigint, 'eliminação remove interações');
+select is((select count(*) from public.crm_tasks), 0::bigint, 'eliminação remove tarefas');
+select is((select count(*) from public.crm_events where entity <> 'request'), 0::bigint, 'eliminação remove eventos associados');
+select is((select count(*) from public.crm_requests), 1::bigint, 'triagem ainda independente permanece');
 
 select * from finish();
 rollback;
