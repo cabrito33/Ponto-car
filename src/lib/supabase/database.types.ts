@@ -385,8 +385,14 @@ isOneToOne: false
 "crm_find_contacts":
 { Args: { "p_email": string,"p_phone": string }; Returns: Json
                            },
+"crm_record_interaction":
+{ Args: { "p_body": string,"p_direction": string,"p_expected_revision": number,"p_kind": string,"p_occurred_at": string,"p_operation_id": string,"p_opportunity_id": string,"p_outcome": string }; Returns: Json
+                           },
 "crm_reject_request":
 { Args: { "p_request_id": string }; Returns: string
+                           },
+"crm_transition_opportunity":
+{ Args: { "p_confirm_won": boolean,"p_expected_revision": number,"p_loss_reason": string,"p_opportunity_id": string,"p_stage": string }; Returns: number
                            },
 "inventory_totals":
 { Args: Record<PropertyKey, never>; Returns: Json
