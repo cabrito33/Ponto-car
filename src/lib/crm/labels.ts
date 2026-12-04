@@ -1,0 +1,65 @@
+export const STAGE_LABELS: Record<string, string> = {
+  new: 'Novo',
+  contacted: 'Contactado',
+  negotiating: 'Em negociação',
+  proposal: 'Proposta apresentada',
+  won: 'Concluído (ganho)',
+  lost: 'Perdido',
+};
+
+export const STAGE_ORDER = ['new', 'contacted', 'negotiating', 'proposal', 'won', 'lost'] as const;
+export const OPEN_STAGES = ['new', 'contacted', 'negotiating', 'proposal'] as const;
+
+export const REQUEST_KIND_LABELS: Record<string, string> = {
+  general: 'Contacto geral',
+  vehicle_info: 'Informação de viatura',
+  trade_in: 'Retoma',
+  test_drive: 'Test-drive',
+};
+
+export const REQUEST_STATUS_LABELS: Record<string, string> = {
+  pending: 'Pendente',
+  accepted: 'Aceite',
+  rejected: 'Rejeitado',
+};
+
+export const ORIGIN_LABELS: Record<string, string> = {
+  site: 'Site',
+  whatsapp: 'WhatsApp',
+  phone: 'Telefone',
+  email: 'Email',
+  walk_in: 'Stand',
+  referral: 'Referência',
+  other: 'Outro',
+};
+
+export const TASK_KIND_LABELS: Record<string, string> = {
+  follow_up: 'Seguimento',
+  review_trade_in: 'Avaliar retoma',
+  schedule_test_drive: 'Agendar test-drive',
+  other: 'Outra',
+};
+
+export const TASK_STATUS_LABELS: Record<string, string> = {
+  open: 'Aberta',
+  done: 'Concluída',
+  cancelled: 'Cancelada',
+};
+
+export const TEST_DRIVE_STATUS_LABELS: Record<string, string> = {
+  requested: 'Pedido',
+  confirmed: 'Confirmado',
+  completed: 'Realizado',
+  cancelled: 'Cancelado',
+};
+
+export function formatLisbonDate(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '—';
+  return new Intl.DateTimeFormat('pt-PT', {
+    dateStyle: 'short',
+    timeStyle: 'short',
+    timeZone: 'Europe/Lisbon',
+  }).format(date);
+}
