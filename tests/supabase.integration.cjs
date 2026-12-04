@@ -110,6 +110,8 @@ test('fresh local stack: migrations, Data API, Storage, SSR catalogue and staff 
     await new Promise(r=>setTimeout(r,500));
   }
   assert.ok(ready);
+  if (process.env.PLAYWRIGHT_MODULE) await t.test('CRM real Supabase TOTP at 320 and 1440 px', () =>
+    require('./crm-totp-browser.cjs')({site,api,key,visitor,authAdmin,users,ok,sql,make}));
   await t.test('empty live home and anonymous admin redirect', async () => {
     const html = await (await fetch(site)).text();
     assert.match(html,/Sem viaturas disponíveis/);
