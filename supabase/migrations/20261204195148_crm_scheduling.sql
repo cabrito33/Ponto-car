@@ -14,8 +14,8 @@ create index crm_scheduling_receipts_task_idx on private.crm_scheduling_receipts
 alter table private.crm_scheduling_receipts enable row level security;
 revoke all on private.crm_scheduling_receipts from public, anon, authenticated, service_role;
 
-create index crm_test_drives_confirmed_slot_idx on public.crm_test_drives (scheduled_at,request_id)
-  where status = 'confirmed';
+create index crm_test_drives_occupied_slot_idx on public.crm_test_drives (scheduled_at,request_id)
+  where status in ('confirmed','completed');
 create index crm_opportunities_open_equivalent_idx on public.crm_opportunities (contact_id,vehicle_id)
   where closed_at is null;
 
@@ -24,10 +24,22 @@ alter table public.crm_events
   add column to_test_drive_status text check (to_test_drive_status in ('requested','confirmed','completed','cancelled')),
   add column from_scheduled_at timestamptz,
   add column to_scheduled_at timestamptz,
+  add column from_task_status text check (from_task_status in ('open','done','cancelled')),
+  add column to_task_status text check (to_task_status in ('open','done','cancelled')),
+  add column from_assignee_id uuid references public.staff_profiles(id) on delete set null,
+  add column to_assignee_id uuid references public.staff_profiles(id) on delete set null,
   add constraint crm_events_test_drive_schedule_check check (
     num_nonnulls(from_test_drive_status,to_test_drive_status,from_scheduled_at,to_scheduled_at) = 0
     or (entity = 'test_drive' and action = 'updated' and from_test_drive_status is not null and to_test_drive_status is not null)
+  ),
+  add constraint crm_events_task_change_check check (
+    num_nonnulls(from_task_status,to_task_status,from_assignee_id,to_assignee_id) = 0
+    or (entity = 'task' and to_task_status is not null and
+      ((action = 'created' and from_task_status is null and from_assignee_id is null)
+       or (action = 'updated' and from_task_status is not null)))
   );
+create index crm_events_from_assignee_idx on public.crm_events (from_assignee_id) where from_assignee_id is not null;
+create index crm_events_to_assignee_idx on public.crm_events (to_assignee_id) where to_assignee_id is not null;
 
 create function private.crm_audit_test_drive_change() returns trigger
 language plpgsql security definer set search_path = '' as $$
@@ -44,6 +56,31 @@ create trigger crm_audit after insert or delete on public.crm_test_drives
 for each row execute function private.record_crm_event('test_drive');
 create trigger crm_audit_update after update on public.crm_test_drives
 for each row execute function private.crm_audit_test_drive_change();
+
+create function private.crm_audit_task_change() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  previous_status text;
+  previous_assignee uuid;
+begin
+  if tg_op = 'UPDATE' then
+    previous_status := old.status;
+    -- FK nullification can run after the old profile has already been deleted.
+    select id into previous_assignee from public.staff_profiles where id = old.assignee_id;
+  end if;
+  insert into public.crm_events (opportunity_id,actor_id,entity,entity_id,action,occurred_at,
+    from_task_status,to_task_status,from_assignee_id,to_assignee_id)
+  values (new.opportunity_id,(select id from public.staff_profiles where id = auth.uid()),
+    'task',new.id,case when tg_op = 'INSERT' then 'created' else 'updated' end,clock_timestamp(),
+    previous_status,new.status,previous_assignee,new.assignee_id);
+  return null;
+end
+$$;
+drop trigger crm_audit on public.crm_tasks;
+create trigger crm_audit after delete on public.crm_tasks
+for each row execute function private.record_crm_event('task');
+create trigger crm_audit_write after insert or update on public.crm_tasks
+for each row execute function private.crm_audit_task_change();
 
 create function private.crm_scheduling_fingerprint(p_payload jsonb) returns bytea
 language sql stable set search_path = '' as $$
@@ -231,9 +268,9 @@ begin
     -- keeps catalogue availability valid until the booking transaction commits.
     if exists (
       select from public.crm_test_drives d join public.crm_requests r on r.id = d.request_id
-      where r.vehicle_id = request.vehicle_id and d.request_id <> request.id and d.status = 'confirmed'
+      where r.vehicle_id = request.vehicle_id and d.request_id <> request.id and d.status in ('confirmed','completed')
         and d.scheduled_at > p_scheduled_at-slot_duration and d.scheduled_at < p_scheduled_at+slot_duration
-    ) then raise exclusion_violation using message = 'CRM test-drive overlaps a confirmed slot'; end if;
+    ) then raise exclusion_violation using message = 'CRM test-drive overlaps an occupied slot'; end if;
   elsif p_status = 'completed' then
     if drive.status <> 'confirmed' or drive.scheduled_at > clock_timestamp() then
       raise object_not_in_prerequisite_state using message = 'CRM test-drive is not yet realizable';
@@ -320,7 +357,7 @@ language sql security invoker set search_path = '' as $$
   select private.crm_create_opportunity(p_operation_id,p_contact_id,p_vehicle_id,p_origin,p_owner_id,p_allow_equivalent)
 $$;
 
-revoke all on function private.crm_audit_test_drive_change(),private.crm_scheduling_fingerprint(jsonb),
+revoke all on function private.crm_audit_test_drive_change(),private.crm_audit_task_change(),private.crm_scheduling_fingerprint(jsonb),
   private.crm_require_assignee(uuid),private.crm_task_title(text,timestamptz),private.crm_open_task(uuid,bigint),
   private.crm_scheduling_vehicle(uuid,boolean) from public, anon, authenticated, service_role;
 revoke all on function

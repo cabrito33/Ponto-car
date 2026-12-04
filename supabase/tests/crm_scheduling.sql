@@ -93,6 +93,11 @@ select throws_ok($$select public.crm_edit_task(current_setting('crm_test.sched_t
  '40001',null,'revisão antiga da tarefa recusada');
 select throws_ok($$select public.crm_resolve_task(current_setting('crm_test.sched_task')::uuid,2,'open')$$,'23514',null,'resolução só aceita conclusão ou cancelamento');
 select is(public.crm_resolve_task(current_setting('crm_test.sched_task')::uuid,2,'done'),3::bigint,'conclui tarefa aberta');
+select ok(exists (select from public.crm_events where entity_id=current_setting('crm_test.sched_task')::uuid
+ and from_assignee_id=pg_temp.sched_id('71',1) and to_assignee_id=pg_temp.sched_id('71',5)
+ and from_task_status='open' and to_task_status='open'), 'reatribuição auditada sem copiar o título');
+select ok(exists (select from public.crm_events where entity_id=current_setting('crm_test.sched_task')::uuid
+ and from_task_status='open' and to_task_status='done' and actor_id=pg_temp.sched_id('71',1)), 'resolução auditada');
 select throws_ok($$select public.crm_resolve_task(current_setting('crm_test.sched_task')::uuid,3,'cancelled')$$,'55000',null,'tarefa concluída é terminal');
 select is(public.crm_resolve_task(pg_temp.new_sched_task(3,1,1),1,'cancelled'),2::bigint,'cancela tarefa aberta');
 
@@ -126,6 +131,14 @@ update public.crm_test_drives set scheduled_at=now()-interval '10 minutes' where
 set local role authenticated;
 select is(pg_temp.move_drive(6,3,'completed'),4::bigint,'realização pode ser registada após o horário');
 select throws_ok($$select pg_temp.move_drive(6,4,'cancelled')$$,'55000',null,'test-drive realizado é terminal');
+reset role;
+update public.vehicles set estado='Disponível' where id=pg_temp.sched_id('73',1);
+insert into public.crm_requests(id,kind,origin,entry_point,status,reviewed_at,opportunity_id,vehicle_id,vehicle_label)
+values (pg_temp.sched_id('76',8),'test_drive','site','vehicle','accepted',now(),pg_temp.sched_id('75',1),pg_temp.sched_id('73',1),'Marca Modelo 2020');
+insert into public.crm_test_drives(request_id) values (pg_temp.sched_id('76',8));
+set local role authenticated;
+select throws_ok($$select pg_temp.move_drive(8,1,'confirmed',clock_timestamp()+interval '1 minute')$$,
+ '23P01',null,'realização antecipada não liberta o resto do intervalo');
 
 select throws_ok($$select pg_temp.new_extra(1,2,false)$$,'23505',null,'oportunidade equivalente exige confirmação');
 select throws_ok($$select pg_temp.new_extra(1,4,true)$$,'55000',null,'nova oportunidade não usa viatura arquivada');

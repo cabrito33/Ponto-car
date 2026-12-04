@@ -157,7 +157,10 @@ module.exports = async function assertCrmConcurrency({ container, sql }) {
           " values ('" + id + "','test_drive','site','vehicle','accepted',now(),'" + bookingOpportunity + "','" + vehicle + "','QA');" +
           "insert into public.crm_test_drives(request_id) values ('" + id + "')");
     }
-    const book = (id, days) => "select public.crm_update_test_drive('" + id + "',1,'confirmed',date_trunc('hour',now())+interval '" + days + " days')";
+    const timeAnchor = sql("select date_trunc('hour',clock_timestamp())::text");
+    assert.match(timeAnchor, /^[0-9:. +\-]+$/);
+    const book = (id, days) => "select public.crm_update_test_drive('" + id + "',1,'confirmed','" +
+      timeAnchor + "'::timestamptz+interval '" + days + " days')";
     const booked = connection('book-first', book(bookings[0],1), { hold:true });
     await booked.ready();
     unavailable("perform 1 from public.vehicles where id='" + vehicle + "' for no key update nowait");

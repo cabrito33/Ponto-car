@@ -67,6 +67,9 @@ test('fresh local stack: migrations, Data API, Storage, SSR catalogue and staff 
       for (const client of [visitor, staff, admin, users.processor.client, users.publisher.client]) {
         assert.equal((await client.rpc('crm_transition_opportunity', transition)).error?.code, '42501');
         assert.equal((await client.rpc('crm_record_interaction', interaction)).error?.code, '42501');
+        assert.equal((await client.rpc('crm_update_test_drive', {
+          p_request_id:randomUUID(), p_expected_revision:1, p_status:'cancelled', p_scheduled_at:null
+        })).error?.code, '42501');
       }
       for (const client of [staff, admin, users.processor.client, users.publisher.client]) {
         assert.deepEqual(ok(await client.from('crm_requests').select('id')), []);
