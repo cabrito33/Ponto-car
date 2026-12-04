@@ -40,7 +40,7 @@ from generate_series(1,5) n;
 insert into public.crm_opportunities(id,contact_id,origin,stage,closed_at,loss_reason)
 values (pg_temp.sched_id('75',6),pg_temp.sched_id('74',1),'phone','lost',now(),'other');
 insert into public.crm_requests(id,kind,origin,entry_point,status,reviewed_at,opportunity_id,vehicle_id,vehicle_label)
-select pg_temp.sched_id('76',n),'test_drive','site','vehicle','accepted',now(),pg_temp.sched_id('75',least(n,1) + case when n between 2 and 5 then n-1 else 0 end),
+select pg_temp.sched_id('76',n),'test_drive','site','vehicle','accepted',now(),pg_temp.sched_id('75',case when n between 2 and 5 then n else 1 end),
  pg_temp.sched_id('73',case when n between 2 and 5 then n else 1 end),'Marca Modelo 2020'
 from generate_series(1,6) n;
 insert into public.crm_requests(id,kind,origin,entry_point,vehicle_id,vehicle_label,submitted_name,submitted_email)
@@ -117,6 +117,10 @@ select throws_ok($$select pg_temp.move_drive(1,3,'confirmed',now()+interval '3 d
 select is(pg_temp.move_drive(1,3,'cancelled'),4::bigint,'cancelamento explícito após indisponibilidade');
 select ok((select scheduled_at=now()+interval '2 days' from public.crm_test_drives where request_id=pg_temp.sched_id('76',1)),
  'cancelamento preserva o horário anterior');
+select ok(exists (select from public.crm_events where request_id=pg_temp.sched_id('76',1)
+ and from_test_drive_status='confirmed' and to_test_drive_status='cancelled'
+ and from_scheduled_at=now()+interval '2 days' and to_scheduled_at=from_scheduled_at
+ and actor_id=pg_temp.sched_id('71',1)), 'cancelamento auditado com o horário e a autoria');
 reset role;
 update public.crm_test_drives set scheduled_at=now()-interval '10 minutes' where request_id=pg_temp.sched_id('76',6);
 set local role authenticated;

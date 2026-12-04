@@ -8,6 +8,9 @@ module.exports = async function assertCrmConcurrency({ container, sql }) {
   const actor = randomUUID();
   const session = randomUUID();
   const request = randomUUID();
+  const vehicle = randomUUID();
+  const bookingOpportunity = randomUUID();
+  const bookings = Array.from({ length:3 }, () => randomUUID());
   const requestEmail = 'triage-' + request + '@example.invalid';
   const sharedEmail = 'creation-' + request + '@example.invalid';
   const revokedEmail = 'revoked-' + request + '@example.invalid';
@@ -18,7 +21,7 @@ module.exports = async function assertCrmConcurrency({ container, sql }) {
     "','Fixture de concorrência','" + email + "',null,'phone',null,false)";
 
   function connection(name, statement, { administrator = true, hold = false } = {}) {
-    const tag = 'crm-' + name + '-' + request;
+    const tag = 'crm-' + name + '-' + request.slice(0,12);
     const child = spawn('docker', ['exec', '-i', container, 'psql', '-qAtX', '-U', 'postgres',
       '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=verbose']);
     let stderr = '';
@@ -144,6 +147,37 @@ module.exports = async function assertCrmConcurrency({ container, sql }) {
     assert.match(duplicate.stderr, /23505/);
     assert.equal(sql("select count(*) from public.crm_contact_points where normalized_value='" + sharedEmail + "'"), '1');
 
+    sql("insert into public.vehicles (id,slug,marca,modelo,ano,mes,km,preco,combustivel,caixa,cor,segmento,portas,lugares)" +
+        " values ('" + vehicle + "','race-" + vehicle + "','QA','QA',2020,1,1,1,'Gasolina','Manual','QA','QA',4,4);" +
+        "update public.vehicles set publication='published' where id='" + vehicle + "';" +
+        "insert into public.crm_opportunities(id,contact_id,origin,vehicle_id,vehicle_label)" +
+        " select '" + bookingOpportunity + "',contact_id,'site','" + vehicle + "','QA' from public.crm_opportunities where id='" + opportunity + "'");
+    for (const id of bookings) {
+      sql("insert into public.crm_requests(id,kind,origin,entry_point,status,reviewed_at,opportunity_id,vehicle_id,vehicle_label)" +
+          " values ('" + id + "','test_drive','site','vehicle','accepted',now(),'" + bookingOpportunity + "','" + vehicle + "','QA');" +
+          "insert into public.crm_test_drives(request_id) values ('" + id + "')");
+    }
+    const book = (id, days) => "select public.crm_update_test_drive('" + id + "',1,'confirmed',date_trunc('hour',now())+interval '" + days + " days')";
+    const booked = connection('book-first', book(bookings[0],1), { hold:true });
+    await booked.ready();
+    unavailable("perform 1 from public.vehicles where id='" + vehicle + "' for no key update nowait");
+    const overlap = connection('book-overlap', book(bookings[1],1));
+    await waiting(overlap);
+    booked.finish('commit');
+    assert.equal((await booked.done).code, 0);
+    assert.match((await overlap.done).stderr, /23P01/);
+
+    const unavailableVehicle = connection('vehicle-change', "update public.vehicles set estado='Reservado' where id='" +
+      vehicle + "'", { administrator:false, hold:true });
+    await unavailableVehicle.ready();
+    const afterAvailability = connection('book-after-change', book(bookings[2],2));
+    await waiting(afterAvailability);
+    unavailableVehicle.finish('commit');
+    assert.equal((await unavailableVehicle.done).code, 0);
+    assert.match((await afterAvailability.done).stderr, /55000/);
+    assert.equal(sql("select count(*) from public.crm_test_drives d join public.crm_requests r on r.id=d.request_id" +
+      " where r.vehicle_id='" + vehicle + "' and d.status='confirmed'"), '1');
+
     const revoke = connection('revoke', "delete from auth.sessions where id='" + session + "'",
       { administrator: false, hold: true });
     await revoke.ready();
@@ -166,6 +200,7 @@ module.exports = async function assertCrmConcurrency({ container, sql }) {
     await Promise.allSettled(commands.map(command => command.done));
     sql("delete from public.crm_contacts where id in (select contact_id from public.crm_contact_points" +
       " where normalized_value in ('" + requestEmail + "','" + sharedEmail + "','" + revokedEmail + "'));" +
-      "delete from public.crm_requests where id='" + request + "'; delete from auth.users where id='" + actor + "'");
+      "delete from public.crm_requests where id='" + request + "'; delete from public.vehicles where id='" + vehicle +
+      "'; delete from public.vehicle_activity where vehicle_id='" + vehicle + "'; delete from auth.users where id='" + actor + "'");
   }
 };

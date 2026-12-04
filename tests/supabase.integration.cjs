@@ -52,7 +52,7 @@ test('fresh local stack: migrations, Data API, Storage, SSR catalogue and staff 
     users[role] = { email, password, client, id:user.id };
   }
   const admin = users.admin.client, staff = users.staff.client;
-  await t.test('CRM PostgreSQL concurrent triage, duplicate creation, pipeline, interaction replay and revocation', async () => {
+  await t.test('CRM PostgreSQL concurrent triage, pipeline, interaction replay, booking and revocation', async () => {
     await require('./crm-concurrency.cjs')({ container, sql });
   });
   await t.test('CRM Data API denies visitor intake and AAL1 reads and writes', async () => {
