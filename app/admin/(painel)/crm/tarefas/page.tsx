@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { requireCrm } from '@/lib/supabase/crm-auth';
-import { fetchCrmTasks, parsePage } from '@/lib/crm/queries';
-import { formatLisbonDate, TASK_KIND_LABELS, TASK_STATUS_LABELS } from '@/lib/crm/labels';
+import { allowValue, fetchCrmTasks, parsePage } from '@/lib/crm/queries';
+import { formatLisbonDate, TASK_KIND_LABELS, TASK_STATUSES, TASK_STATUS_LABELS } from '@/lib/crm/labels';
 import { CrmNav } from '../CrmNav';
 import { CrmPagination } from '../CrmPagination';
 
@@ -15,8 +15,8 @@ export default async function CrmTasksPage({
   const client = await requireCrm();
   const sp = await searchParams;
   const page = parsePage(sp.page);
-  const status = typeof sp.status === 'string' ? sp.status : 'all';
   const overdue = sp.overdue === '1';
+  const status = overdue ? 'open' : (allowValue(sp.status, TASK_STATUSES) ?? 'all');
   const data = await fetchCrmTasks(client, { status, overdue, page });
 
   return (

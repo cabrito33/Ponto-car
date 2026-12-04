@@ -42,6 +42,7 @@ export async function POST(request: NextRequest) {
             search,
             stage: typeof body.stage === 'string' ? body.stage : undefined,
             origin: typeof body.origin === 'string' ? body.origin : undefined,
+            scope: typeof body.openScope === 'string' ? body.openScope : undefined,
           }),
         );
       default:

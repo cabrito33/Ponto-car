@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useCrmList } from '@/lib/crm/use-list';
 import { formatLisbonDate } from '@/lib/crm/labels';
 
 export type ContactRow = {
@@ -20,32 +20,10 @@ export function ContactsListClient({
   initialTotal: number;
   initialError: boolean;
 }) {
-  const [items, setItems] = useState<ContactRow[]>(initialItems);
-  const [total, setTotal] = useState(initialTotal);
-  const [error, setError] = useState(initialError);
-  const [search, setSearch] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  async function runSearch(term: string) {
-    setBusy(true);
-    setError(false);
-    try {
-      const res = await fetch('/admin/crm/api', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ scope: 'contacts', page: 1, search: term }),
-      });
-      if (!res.ok) throw new Error();
-      const data = await res.json();
-      setItems(Array.isArray(data.items) ? data.items : []);
-      setTotal(typeof data.total === 'number' ? data.total : 0);
-      setError(Boolean(data.error));
-    } catch {
-      setError(true);
-    } finally {
-      setBusy(false);
-    }
-  }
+  const { items, total, page, error, search, setSearch, busy, loadPage, totalPages } = useCrmList<ContactRow>(
+    { items: initialItems, total: initialTotal, error: initialError },
+    { scope: 'contacts' },
+  );
 
   return (
     <div className="crm-stack">
@@ -53,16 +31,16 @@ export function ContactsListClient({
         className="crm-filter-bar"
         onSubmit={(e) => {
           e.preventDefault();
-          runSearch(search);
+          loadPage(1, search);
         }}
       >
         <label className="crm-search-field">
-          <span className="sr-only">Pesquisar contactos por nome</span>
+          <span className="sr-only">Pesquisar contactos por nome, email ou telefone</span>
           <input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Pesquisar por nome…"
+            placeholder="Pesquisar por nome, email ou telefone…"
             maxLength={120}
           />
         </label>
@@ -75,7 +53,7 @@ export function ContactsListClient({
             disabled={busy}
             onClick={() => {
               setSearch('');
-              runSearch('');
+              loadPage(1, '');
             }}
           >
             Limpar
@@ -89,9 +67,9 @@ export function ContactsListClient({
         </p>
       )}
 
-      {!error && items.length === 0 ? (
+      {busy ? <p role="status" className="admin-muted">A pesquisar…</p> : !error && items.length === 0 ? (
         <p className="admin-muted">Nenhum contacto encontrado.</p>
-      ) : (
+      ) : !error ? (
         <>
           <p className="admin-muted">Total: {total} contacto(s)</p>
           <ul className="crm-list">
@@ -109,8 +87,30 @@ export function ContactsListClient({
               </li>
             ))}
           </ul>
+
+          {totalPages > 1 && (
+            <nav aria-label="Paginação" className="crm-pagination">
+              <button
+                type="button"
+                disabled={busy || page <= 1}
+                onClick={() => loadPage(page - 1)}
+              >
+                Anterior
+              </button>
+              <span className="admin-muted">
+                Página {page} de {totalPages} ({total} registos)
+              </span>
+              <button
+                type="button"
+                disabled={busy || page >= totalPages}
+                onClick={() => loadPage(page + 1)}
+              >
+                Seguinte
+              </button>
+            </nav>
+          )}
         </>
-      )}
+      ) : null}
     </div>
   );
 }

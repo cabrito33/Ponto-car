@@ -501,6 +501,9 @@
 .crm-list-main {
   display: grid;
   gap: 0.2rem;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 .crm-list-main strong {
   font-size: 1rem;

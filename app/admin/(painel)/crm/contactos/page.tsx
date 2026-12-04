@@ -1,20 +1,13 @@
 import { requireCrm } from '@/lib/supabase/crm-auth';
-import { fetchCrmContacts, parsePage } from '@/lib/crm/queries';
+import { fetchCrmContacts } from '@/lib/crm/queries';
 import { CrmNav } from '../CrmNav';
-import { CrmPagination } from '../CrmPagination';
 import { ContactsListClient } from './ContactsListClient';
 
 export const dynamic = 'force-dynamic';
 
-export default async function CrmContactsPage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
+export default async function CrmContactsPage() {
   const client = await requireCrm();
-  const sp = await searchParams;
-  const page = parsePage(sp.page);
-  const data = await fetchCrmContacts(client, { page });
+  const data = await fetchCrmContacts(client, { page: 1 });
 
   return (
     <section className="crm-page">
@@ -33,7 +26,6 @@ export default async function CrmContactsPage({
           initialTotal={data.total}
           initialError={data.error}
         />
-        <CrmPagination basePath="/admin/crm/contactos" page={page} total={data.total} />
       </section>
     </section>
   );

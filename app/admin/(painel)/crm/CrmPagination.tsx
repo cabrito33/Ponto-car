@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { CRM_PAGE_SIZE } from '@/lib/crm/queries';
+import { CRM_MAX_PAGE, CRM_PAGE_SIZE } from '@/lib/crm/list-settings';
 
 export function CrmPagination({
   basePath,
@@ -12,7 +12,7 @@ export function CrmPagination({
   total: number;
   params?: Record<string, string | undefined>;
 }) {
-  const totalPages = Math.max(1, Math.ceil(total / CRM_PAGE_SIZE));
+  const totalPages = Math.min(CRM_MAX_PAGE, Math.max(1, Math.ceil(total / CRM_PAGE_SIZE)));
   if (totalPages <= 1) return null;
 
   const hrefFor = (targetPage: number) => {

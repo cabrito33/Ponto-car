@@ -22,7 +22,11 @@ function formatCount(value: number | null): string {
 export default async function CrmHome() {
   const client = await requireCrm();
   const data = await fetchCrmDashboard(client);
-  const totalPipeline = STAGE_ORDER.reduce((sum, stage) => sum + (data.pipeline[stage] ?? 0), 0);
+  const pipelineValues = STAGE_ORDER.map((s) => data.pipeline[s]);
+  const pipelineReady = pipelineValues.every((v) => v !== null);
+  const totalPipeline = pipelineReady
+    ? pipelineValues.reduce<number>((sum, v) => sum + (v ?? 0), 0)
+    : 0;
 
   return (
     <section className="crm-page">
@@ -37,7 +41,7 @@ export default async function CrmHome() {
 
       {data.error && (
         <p role="alert" className="message">
-          Não foi possível carregar todos os indicadores do CRM. Alguns valores podem estar indisponíveis.
+          Não foi possível carregar todos os indicadores do CRM. Alguns valores estão indisponíveis.
         </p>
       )}
 
@@ -48,7 +52,7 @@ export default async function CrmHome() {
             {formatCount(data.counts.pendingRequests)}
           </strong>
         </Link>
-        <Link href="/admin/crm/oportunidades" prefetch={false} className="admin-card crm-kpi-card">
+        <Link href="/admin/crm/oportunidades?scope=open" prefetch={false} className="admin-card crm-kpi-card">
           <span className="crm-kpi-label">Oportunidades abertas</span>
           <strong>{formatCount(data.counts.openOpportunities)}</strong>
         </Link>
@@ -58,7 +62,7 @@ export default async function CrmHome() {
             {formatCount(data.counts.overdueTasks)}
           </strong>
         </Link>
-        <Link href="/admin/crm/agenda?status=confirmed" prefetch={false} className="admin-card crm-kpi-card">
+        <Link href="/admin/crm/agenda?status=confirmed&upcoming=1" prefetch={false} className="admin-card crm-kpi-card">
           <span className="crm-kpi-label">Test-drives confirmados futuros</span>
           <strong>{formatCount(data.counts.upcomingTestDrives)}</strong>
         </Link>
@@ -103,7 +107,9 @@ export default async function CrmHome() {
               Ver todos
             </Link>
           </div>
-          {data.recentRequests.length === 0 ? (
+          {data.recentRequestsError ? (
+            <p role="alert" className="admin-muted">Não foi possível carregar os pedidos recentes.</p>
+          ) : data.recentRequests.length === 0 ? (
             <p className="admin-muted">Sem pedidos registados.</p>
           ) : (
             <ul className="crm-list">
@@ -140,7 +146,9 @@ export default async function CrmHome() {
           </div>
 
           <h3 className="crm-subheading">Tarefas abertas</h3>
-          {data.upcomingTasks.length === 0 ? (
+          {data.upcomingTasksError ? (
+            <p role="alert" className="admin-muted">Não foi possível carregar as tarefas.</p>
+          ) : data.upcomingTasks.length === 0 ? (
             <p className="admin-muted">Sem tarefas abertas.</p>
           ) : (
             <ul className="crm-list">
@@ -156,19 +164,37 @@ export default async function CrmHome() {
             </ul>
           )}
 
-          <h3 className="crm-subheading">Test-drives</h3>
-          {data.upcomingTestDrives.length === 0 ? (
-            <p className="admin-muted">Sem marcações pendentes ou confirmadas.</p>
+          <h3 className="crm-subheading">Test-drives confirmados futuros</h3>
+          {data.upcomingConfirmedTestDrivesError ? (
+            <p role="alert" className="admin-muted">Não foi possível carregar a agenda.</p>
+          ) : data.upcomingConfirmedTestDrives.length === 0 ? (
+            <p className="admin-muted">Sem test-drives confirmados futuros.</p>
           ) : (
             <ul className="crm-list">
-              {data.upcomingTestDrives.map((td) => (
+              {data.upcomingConfirmedTestDrives.map((td) => (
                 <li key={td.request_id} className="crm-list-item">
                   <div className="crm-list-main">
                     <span className="crm-badge">{TEST_DRIVE_STATUS_LABELS[td.status] ?? td.status}</span>
                   </div>
-                  <span className="admin-muted">
-                    {formatLisbonDate(td.scheduled_at ?? td.preferred_from)}
-                  </span>
+                  <span className="admin-muted">{formatLisbonDate(td.scheduled_at)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <h3 className="crm-subheading">Pedidos de marcação por confirmar</h3>
+          {data.requestedTestDrivesError ? (
+            <p role="alert" className="admin-muted">Não foi possível carregar os pedidos de marcação.</p>
+          ) : data.requestedTestDrives.length === 0 ? (
+            <p className="admin-muted">Sem pedidos de marcação pendentes.</p>
+          ) : (
+            <ul className="crm-list">
+              {data.requestedTestDrives.map((td) => (
+                <li key={td.request_id} className="crm-list-item">
+                  <div className="crm-list-main">
+                    <span className="crm-badge">{TEST_DRIVE_STATUS_LABELS[td.status] ?? td.status}</span>
+                  </div>
+                  <span className="admin-muted">{formatLisbonDate(td.preferred_from)}</span>
                 </li>
               ))}
             </ul>

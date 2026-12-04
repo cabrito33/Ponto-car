@@ -1,14 +1,8 @@
-import Link from 'next/link';
 import { requireCrm } from '@/lib/supabase/crm-auth';
-import { fetchCrmRequests, parsePage } from '@/lib/crm/queries';
-import {
-  formatLisbonDate,
-  ORIGIN_LABELS,
-  REQUEST_KIND_LABELS,
-  REQUEST_STATUS_LABELS,
-} from '@/lib/crm/labels';
+import { allowValue, fetchCrmRequests } from '@/lib/crm/queries';
+import { REQUEST_KINDS, REQUEST_STATUSES } from '@/lib/crm/labels';
 import { CrmNav } from '../CrmNav';
-import { CrmPagination } from '../CrmPagination';
+import { RequestsListClient } from './RequestsListClient';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,10 +13,9 @@ export default async function CrmRequestsPage({
 }) {
   const client = await requireCrm();
   const sp = await searchParams;
-  const page = parsePage(sp.page);
-  const status = typeof sp.status === 'string' ? sp.status : 'all';
-  const kind = typeof sp.kind === 'string' ? sp.kind : 'all';
-  const data = await fetchCrmRequests(client, { status, kind, page });
+  const status = allowValue(sp.status, REQUEST_STATUSES) ?? 'all';
+  const kind = allowValue(sp.kind, REQUEST_KINDS) ?? 'all';
+  const data = await fetchCrmRequests(client, { status, kind, page: 1 });
 
   return (
     <section className="crm-page">
@@ -36,66 +29,13 @@ export default async function CrmRequestsPage({
       <CrmNav />
 
       <section className="admin-card crm-section">
-        <form method="get" className="crm-filter-bar">
-          <label>
-            Estado
-            <select name="status" defaultValue={status}>
-              <option value="all">Todos</option>
-              {Object.entries(REQUEST_STATUS_LABELS).map(([k, label]) => (
-                <option key={k} value={k}>{label}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Tipo
-            <select name="kind" defaultValue={kind}>
-              <option value="all">Todos</option>
-              {Object.entries(REQUEST_KIND_LABELS).map(([k, label]) => (
-                <option key={k} value={k}>{label}</option>
-              ))}
-            </select>
-          </label>
-          <button type="submit">Filtrar</button>
-          {(status !== 'all' || kind !== 'all') && (
-            <Link href="/admin/crm/pedidos" prefetch={false} className="crm-link">
-              Limpar filtros
-            </Link>
-          )}
-        </form>
-
-        {data.error && (
-          <p role="alert" className="message">
-            Não foi possível consultar os pedidos.
-          </p>
-        )}
-
-        {!data.error && data.items.length === 0 ? (
-          <p className="admin-muted">Nenhum pedido encontrado com os filtros selecionados.</p>
-        ) : (
-          <ul className="crm-list">
-            {data.items.map((req) => (
-              <li key={req.id} className="admin-row crm-row-between">
-                <div className="crm-list-main">
-                  <strong>{req.submitted_name || 'Pedido triado'}</strong>
-                  <span className="admin-muted">
-                    {REQUEST_KIND_LABELS[req.kind] ?? req.kind} · {ORIGIN_LABELS[req.origin] ?? req.origin}
-                    {req.vehicle_label ? ` · ${req.vehicle_label}` : ''}
-                  </span>
-                </div>
-                <div className="crm-list-meta">
-                  <span className="crm-badge">{REQUEST_STATUS_LABELS[req.status] ?? req.status}</span>
-                  <span className="admin-muted">{formatLisbonDate(req.received_at)}</span>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        <CrmPagination
-          basePath="/admin/crm/pedidos"
-          page={page}
-          total={data.total}
-          params={{ status, kind }}
+        <RequestsListClient
+          key={`${status}:${kind}`}
+          initialItems={data.items}
+          initialTotal={data.total}
+          initialError={data.error}
+          status={status}
+          kind={kind}
         />
       </section>
     </section>

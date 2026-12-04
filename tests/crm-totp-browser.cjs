@@ -158,6 +158,7 @@ module.exports = async function crmTotpBrowser({ site, api, key, visitor, authAd
     const challenged = await browserSession(context);
     assert.equal(challenged.claims.aal,'aal2');
     assert.notEqual(challenged.claims.session_id,elevated.claims.session_id);
+    await require('./crm-dashboard-browser.cjs')(page, site, apiFor(challenged.token), sql, user.id);
     const auth = make(key);
     const { user: authenticated } = ok(await auth.auth.getUser(challenged.token));
     phase = 'remoção e possível substituição do fator';

@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { requireCrm } from '@/lib/supabase/crm-auth';
-import { fetchCrmAgenda, parsePage } from '@/lib/crm/queries';
-import { formatLisbonDate, TEST_DRIVE_STATUS_LABELS } from '@/lib/crm/labels';
+import { allowValue, fetchCrmAgenda, parsePage } from '@/lib/crm/queries';
+import { formatLisbonDate, TEST_DRIVE_STATUSES, TEST_DRIVE_STATUS_LABELS } from '@/lib/crm/labels';
 import { CrmNav } from '../CrmNav';
 import { CrmPagination } from '../CrmPagination';
 
@@ -15,8 +15,9 @@ export default async function CrmAgendaPage({
   const client = await requireCrm();
   const sp = await searchParams;
   const page = parsePage(sp.page);
-  const status = typeof sp.status === 'string' ? sp.status : 'all';
-  const data = await fetchCrmAgenda(client, { status, page });
+  const upcoming = sp.upcoming === '1';
+  const status = upcoming ? 'confirmed' : (allowValue(sp.status, TEST_DRIVE_STATUSES) ?? 'all');
+  const data = await fetchCrmAgenda(client, { status, upcoming, page });
 
   return (
     <section className="crm-page">
@@ -39,6 +40,10 @@ export default async function CrmAgendaPage({
                 <option key={k} value={k}>{label}</option>
               ))}
             </select>
+          </label>
+          <label className="admin-checkbox-inline">
+            <input type="checkbox" name="upcoming" value="1" defaultChecked={upcoming} />
+            <span>Apenas confirmadas futuras</span>
           </label>
           <button type="submit">Filtrar</button>
           {status !== 'all' && (
@@ -81,7 +86,7 @@ export default async function CrmAgendaPage({
           basePath="/admin/crm/agenda"
           page={page}
           total={data.total}
-          params={{ status }}
+          params={{ status, upcoming: upcoming ? '1' : undefined }}
         />
       </section>
     </section>

@@ -9,6 +9,11 @@ export const STAGE_LABELS: Record<string, string> = {
 
 export const STAGE_ORDER = ['new', 'contacted', 'negotiating', 'proposal', 'won', 'lost'] as const;
 export const OPEN_STAGES = ['new', 'contacted', 'negotiating', 'proposal'] as const;
+export const REQUEST_STATUSES = ['pending', 'accepted', 'rejected'] as const;
+export const REQUEST_KINDS = ['general', 'vehicle_info', 'trade_in', 'test_drive'] as const;
+export const ORIGINS = ['site', 'whatsapp', 'phone', 'email', 'walk_in', 'referral', 'other'] as const;
+export const TASK_STATUSES = ['open', 'done', 'cancelled'] as const;
+export const TEST_DRIVE_STATUSES = ['requested', 'confirmed', 'completed', 'cancelled'] as const;
 
 export const REQUEST_KIND_LABELS: Record<string, string> = {
   general: 'Contacto geral',
