@@ -3,10 +3,17 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 async function checkLayout(page) {
-  const { viewport, documentWidth } = await page.evaluate(() => ({
-    viewport: innerWidth, documentWidth: document.documentElement.scrollWidth,
-  }));
-  assert.ok(documentWidth <= viewport, `Largura do documento ${documentWidth} em viewport ${viewport}`);
+  const { viewport, documentWidth, overflowing } = await page.evaluate(() => {
+    const viewport = innerWidth;
+    const documentWidth = document.documentElement.scrollWidth;
+    const overflowing = documentWidth > viewport ? [...document.querySelectorAll('body *')]
+      .map(element => ({ element, right: Math.round(element.getBoundingClientRect().right) }))
+      .filter(({ right }) => right > viewport)
+      .sort((a,b) => b.right-a.right).slice(0,8)
+      .map(({ element, right }) => `${element.tagName}.${element.getAttribute('class') ?? ''} @${right}`) : [];
+    return { viewport, documentWidth, overflowing };
+  });
+  assert.ok(documentWidth <= viewport, `Largura do documento ${documentWidth} em viewport ${viewport}. ${overflowing.join(', ')}`);
 }
 
 async function swipe(locator, dx, dy) {

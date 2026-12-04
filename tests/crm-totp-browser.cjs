@@ -42,6 +42,11 @@ module.exports = async function crmTotpBrowser({ site, api, key, visitor, authAd
   const page = await context.newPage();
   const apiFor = token => createClient(api,key,{ accessToken:async () => token });
   const assertFit = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+  const openCrm = async expected => {
+    const response = await page.goto(site + '/admin/crm');
+    await page.waitForURL(site + expected);
+    return response;
+  };
   const sensitive = [password];
   const enterCode = async (field, value) => {
     sensitive.push(value);
@@ -71,8 +76,7 @@ module.exports = async function crmTotpBrowser({ site, api, key, visitor, authAd
     assert.equal((await apiFor(initial.token).rpc('crm_find_contacts',{ p_email:'mfa-crm@example.invalid',p_phone:null })).error?.code,'42501');
     await page.goto(site + '/admin/viaturas');
     assert.equal(new URL(page.url()).pathname,'/admin/viaturas');
-    const mfaPage = await page.goto(site + '/admin/crm');
-    assert.equal(new URL(page.url()).pathname,'/admin/crm/mfa');
+    const mfaPage = await openCrm('/admin/crm/mfa');
     assert.match(mfaPage.headers()['cache-control'],/no-store/);
     const crossSite = await context.request.post(site+'/admin/crm/mfa/api',{
       headers:{ origin:'https://example.invalid' },data:{ action:'enroll' }
@@ -120,21 +124,18 @@ module.exports = async function crmTotpBrowser({ site, api, key, visitor, authAd
     assert.ok((await visitor.rpc('crm_mfa_status')).error);
     sql("update public.staff_profiles set active=false where id='" + user.id + "'");
     assert.deepEqual(ok(await client.from('crm_contacts').select('id')),[]);
-    await page.goto(site+'/admin/crm');
-    assert.equal(new URL(page.url()).pathname,'/admin/login');
+    await openCrm('/admin/login');
     sql("update public.staff_profiles set active=true where id='" + user.id + "'");
     await access();
     await page.getByRole('button',{ name:'Terminar sessão' }).click();
     await page.waitForURL(site+'/admin/login');
     assert.deepEqual(ok(await client.from('crm_contacts').select('id')),[]);
-    await page.goto(site+'/admin/crm');
-    assert.equal(new URL(page.url()).pathname,'/admin/login');
+    await openCrm('/admin/login');
 
     await page.setViewportSize({ width:1440,height:950 });
     await login();
     assert.equal((await browserSession(context)).claims.aal,'aal1');
-    await page.goto(site+'/admin/crm');
-    assert.equal(new URL(page.url()).pathname,'/admin/crm/mfa');
+    await openCrm('/admin/crm/mfa');
     assert.equal(await page.getByRole('button',{ name:'Configurar autenticador' }).count(),0);
     assert.ok(await assertFit(),'No horizontal overflow at 1440 px');
     await delay(Math.max(0,(counter+1)*30000-Date.now()+1200));
@@ -154,9 +155,10 @@ module.exports = async function crmTotpBrowser({ site, api, key, visitor, authAd
     assert.deepEqual(ok(await old.from('crm_contacts').select('id')),[]);
     assert.equal((await old.rpc('crm_find_contacts',{ p_email:'mfa-crm@example.invalid',p_phone:null })).error?.code,'42501');
     await page.goto(site+'/admin/crm');
+    await page.waitForURL(url => ['/admin/crm/mfa','/admin/login'].includes(url.pathname));
     assert.ok(['/admin/crm/mfa','/admin/login'].includes(new URL(page.url()).pathname));
     if (new URL(page.url()).pathname === '/admin/login') await login();
-    await page.goto(site+'/admin/crm');
+    await openCrm('/admin/crm/mfa');
     await page.getByText('Recuperação assistida necessária.').waitFor();
     assert.equal(await page.getByRole('button',{ name:'Configurar autenticador' }).count(),0);
     const direct = make(key);
