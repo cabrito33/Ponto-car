@@ -15,6 +15,6 @@ A guarda do servidor exige uma leitura confirmada do utilizador no Supabase Auth
 3. O operador autorizado remove os fatores comprometidos através dos controlos administrativos do Supabase. Depois de confirmar que o perfil continua desativado e que as sessões foram revogadas, limpa apenas a associação do titular em `private.crm_totp_bindings` por operação administrativa autorizada e auditada. Esta ação não está acessível na aplicação nem na Data API.
 4. Reativar o perfil para uma nova inscrição supervisionada. Exigir a verificação de um código do novo fator antes de devolver acesso ao CRM. Confirmar a recusa dos tokens antigos e o sucesso de uma nova sessão AAL2.
 
-Não há códigos de emergência nem exceções AAL1 no CRM. A página demonstra o acesso e a contagem de contactos. O dashboard comercial fica para outra fase.
+Não há códigos de emergência nem exceções AAL1 no CRM. A página demonstra o acesso e a contagem de contactos. O dashboard comercial fica para outra fase. Mantém-se o contrato de cookies SSR usado nas transferências diretas de fotografias pelo navegador. A separação dessa sessão das operações do navegador deve ser avaliada antes de alargar o MFA ao restante painel.
 
 [TOTP no Supabase](https://supabase.com/docs/guides/auth/auth-mfa/totp) · [Sessões do Supabase](https://supabase.com/docs/guides/auth/sessions) · [Limites de Auth](https://supabase.com/docs/guides/auth/rate-limits)

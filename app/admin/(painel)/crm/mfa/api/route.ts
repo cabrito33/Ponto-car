@@ -37,7 +37,7 @@ export async function POST(request: NextRequest) {
       (fetchSite !== null && fetchSite !== 'same-origin')) return reply(403);
   if (request.headers.get('content-type')?.split(';')[0].trim() !== 'application/json') return reply(415);
   const input = await smallJson(request);
-  if (!input || !['enroll', 'verify', 'bind'].includes(String(input.action))) return reply(400);
+  if (!input || typeof input.action !== 'string' || !['enroll', 'verify', 'bind'].includes(input.action)) return reply(400);
 
   const access = await crmAccess(true);
   if (!access) return reply(401);

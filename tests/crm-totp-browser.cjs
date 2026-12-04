@@ -42,6 +42,15 @@ module.exports = async function crmTotpBrowser({ site, api, key, visitor, authAd
   const page = await context.newPage();
   const apiFor = token => createClient(api,key,{ accessToken:async () => token });
   const assertFit = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+  const sensitive = [password];
+  const enterCode = async (field, value) => {
+    sensitive.push(value);
+    await field.fill(value);
+  };
+  const avoidClockEdge = async () => {
+    const elapsed = Date.now() % 30000;
+    if (elapsed > 27000) await delay(31000 - elapsed);
+  };
   const access = async () => {
     await page.goto(site + '/admin/crm');
     assert.equal(new URL(page.url()).pathname,'/admin/crm');
@@ -59,6 +68,7 @@ module.exports = async function crmTotpBrowser({ site, api, key, visitor, authAd
     const initial = await browserSession(context);
     assert.equal(initial.claims.aal,'aal1');
     assert.deepEqual(ok(await apiFor(initial.token).from('crm_contacts').select('id')),[]);
+    assert.equal((await apiFor(initial.token).rpc('crm_find_contacts',{ p_email:'mfa-crm@example.invalid',p_phone:null })).error?.code,'42501');
     await page.goto(site + '/admin/viaturas');
     assert.equal(new URL(page.url()).pathname,'/admin/viaturas');
     const mfaPage = await page.goto(site + '/admin/crm');
@@ -72,20 +82,22 @@ module.exports = async function crmTotpBrowser({ site, api, key, visitor, authAd
     await page.getByRole('button',{ name:'Configurar autenticador' }).click();
     const qr = page.getByRole('img',{ name:'Código QR do autenticador' });
     await qr.waitFor();
-    assert.ok(await qr.evaluate(image => image.complete && image.naturalWidth > 0),'QR renders locally');
+    assert.ok(await qr.evaluate(async image => { await image.decode(); return image.naturalWidth > 0; }),'QR renders locally');
     const setup = await page.getByLabel('Chave de configuração manual').inputValue();
+    sensitive.push(setup);
     if (!/^[A-Z2-7]+=*$/i.test(setup)) throw new Error('Missing setup key');
     assert.ok(await assertFit(),'No horizontal overflow at 320 px');
     const field = page.getByLabel('Código de seis dígitos');
     let counter = Math.floor(Date.now()/30000);
     const validWindow = [-1,0,1].map(offset=>codeAt(setup,counter+offset));
     const wrong = ['000000','111111','222222','333333'].find(value=>!validWindow.includes(value));
-    await field.fill(wrong);
+    await enterCode(field,wrong);
     await page.getByRole('button',{ name:'Confirmar código' }).click();
-    await page.getByRole('alert').getByText(/código inválido/i).waitFor();
+    await page.getByRole('alert').filter({ hasText:/código inválido/i }).waitFor();
     assert.equal((await browserSession(context)).claims.aal,'aal1');
+    await avoidClockEdge();
     counter = Math.floor(Date.now()/30000);
-    await field.fill(codeAt(setup,counter));
+    await enterCode(field,codeAt(setup,counter));
     await page.getByRole('button',{ name:'Confirmar código' }).click();
     await page.waitForURL(site+'/admin/crm');
     await access();
@@ -101,6 +113,7 @@ module.exports = async function crmTotpBrowser({ site, api, key, visitor, authAd
     assert.equal(ok(await client.from('crm_contacts').select('id').eq('id',created.contact_id)).length,1);
     assert.deepEqual(ok(await apiFor(initial.token).from('crm_contacts').select('id').eq('id',created.contact_id)),[]);
 
+    ok(await users.staff.client.auth.updateUser({ data:{ role:'admin', aal:'aal2' } }));
     for (const identity of [users.staff,users.processor,users.publisher]) {
       assert.equal(ok(await identity.client.rpc('crm_mfa_status')).state,'denied');
     }
@@ -114,6 +127,8 @@ module.exports = async function crmTotpBrowser({ site, api, key, visitor, authAd
     await page.getByRole('button',{ name:'Terminar sessão' }).click();
     await page.waitForURL(site+'/admin/login');
     assert.deepEqual(ok(await client.from('crm_contacts').select('id')),[]);
+    await page.goto(site+'/admin/crm');
+    assert.equal(new URL(page.url()).pathname,'/admin/login');
 
     await page.setViewportSize({ width:1440,height:950 });
     await login();
@@ -123,7 +138,8 @@ module.exports = async function crmTotpBrowser({ site, api, key, visitor, authAd
     assert.equal(await page.getByRole('button',{ name:'Configurar autenticador' }).count(),0);
     assert.ok(await assertFit(),'No horizontal overflow at 1440 px');
     await delay(Math.max(0,(counter+1)*30000-Date.now()+1200));
-    await page.getByLabel('Código de seis dígitos').fill(codeAt(setup,Math.floor(Date.now()/30000)));
+    await avoidClockEdge();
+    await enterCode(page.getByLabel('Código de seis dígitos'),codeAt(setup,Math.floor(Date.now()/30000)));
     await page.getByRole('button',{ name:'Confirmar código' }).click();
     await page.waitForURL(site+'/admin/crm');
     const challenged = await browserSession(context);
@@ -136,12 +152,26 @@ module.exports = async function crmTotpBrowser({ site, api, key, visitor, authAd
     ok(await authAdmin.mfa.deleteFactor({ id:factor.id,userId:user.id }));
     const old = apiFor(challenged.token);
     assert.deepEqual(ok(await old.from('crm_contacts').select('id')),[]);
+    assert.equal((await old.rpc('crm_find_contacts',{ p_email:'mfa-crm@example.invalid',p_phone:null })).error?.code,'42501');
     await page.goto(site+'/admin/crm');
     assert.ok(['/admin/crm/mfa','/admin/login'].includes(new URL(page.url()).pathname));
     if (new URL(page.url()).pathname === '/admin/login') await login();
     await page.goto(site+'/admin/crm');
     await page.getByText('Recuperação assistida necessária.').waitFor();
     assert.equal(await page.getByRole('button',{ name:'Configurar autenticador' }).count(),0);
+    const direct = make(key);
+    ok(await direct.auth.signInWithPassword({ email,password }));
+    const replacement = ok(await direct.auth.mfa.enroll({ factorType:'totp',friendlyName:'Fixture replacement' }));
+    sensitive.push(replacement.totp.secret);
+    await avoidClockEdge();
+    const replacementCode = codeAt(replacement.totp.secret,Math.floor(Date.now()/30000));
+    sensitive.push(replacementCode);
+    ok(await direct.auth.mfa.challengeAndVerify({ factorId:replacement.id,code:replacementCode }));
+    assert.equal(ok(await direct.rpc('crm_mfa_finish')),false,'provider-only replacement cannot unlock the CRM');
+    assert.deepEqual(ok(await direct.from('crm_contacts').select('id')),[]);
+  } catch (error) {
+    const safeMessage = sensitive.filter(Boolean).reduce((message,value) => message.split(value).join('[redigido]'), String(error));
+    throw new Error(safeMessage);
   } finally {
     await browser.close();
     sql("delete from public.crm_contacts where id in (select contact_id from public.crm_contact_points where normalized_value='mfa-crm@example.invalid');" +

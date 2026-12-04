@@ -406,6 +406,15 @@ isOneToOne: false
 "crm_find_contacts":
 { Args: { "p_email": string,"p_phone": string }; Returns: Json
                            },
+"crm_mfa_attempt":
+{ Args: { "p_operation": string }; Returns: boolean
+                           },
+"crm_mfa_finish":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"crm_mfa_status":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "crm_record_interaction":
 { Args: { "p_body": string,"p_direction": string,"p_expected_revision": number,"p_kind": string,"p_occurred_at": string,"p_operation_id": string,"p_opportunity_id": string,"p_outcome": string }; Returns: Json
                            },
