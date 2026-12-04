@@ -135,7 +135,10 @@ module.exports = async function crmTotpBrowser({ site, api, key, visitor, authAd
     sql("update public.staff_profiles set active=true where id='" + user.id + "'");
     await access();
     phase = 'logout';
+    const logoutResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/admin/logout'
+      && response.request().method() === 'POST');
     await page.getByRole('button',{ name:'Terminar sessão' }).click();
+    assert.equal((await logoutResponse).status(),303,'CRM form preserves Origin for logout');
     await page.waitForURL(site+'/admin/login');
     assert.deepEqual(ok(await client.from('crm_contacts').select('id')),[]);
     await openCrm('/admin/login');

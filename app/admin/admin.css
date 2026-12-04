@@ -45,6 +45,8 @@
 }
 .admin-area h1 {
   font-size: clamp(1.8rem, 4vw, 3rem);
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 .admin-area h2,
 .admin-area legend {
