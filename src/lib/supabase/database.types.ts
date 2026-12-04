@@ -41,14 +41,14 @@ isOneToOne: false
                   ]
                 },"crm_events": {
                   Row: {
-                    "action": string,"actor_id": string | null,"contact_id": string | null,"entity": string,"entity_id": string,"from_stage": string | null,"id": string,"occurred_at": string,"opportunity_id": string | null,"request_id": string | null,"shared_channel_confirmed": boolean,"to_stage": string | null
+                    "action": string,"actor_id": string | null,"contact_id": string | null,"entity": string,"entity_id": string,"from_assignee_id": string | null,"from_scheduled_at": string | null,"from_stage": string | null,"from_task_status": string | null,"from_test_drive_status": string | null,"id": string,"occurred_at": string,"opportunity_id": string | null,"request_id": string | null,"shared_channel_confirmed": boolean,"to_assignee_id": string | null,"to_scheduled_at": string | null,"to_stage": string | null,"to_task_status": string | null,"to_test_drive_status": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "action": string,"actor_id"?: string | null,"contact_id"?: string | null,"entity": string,"entity_id": string,"from_stage"?: string | null,"id"?: string,"occurred_at"?: string,"opportunity_id"?: string | null,"request_id"?: string | null,"shared_channel_confirmed"?: boolean,"to_stage"?: string | null
+                    "action": string,"actor_id"?: string | null,"contact_id"?: string | null,"entity": string,"entity_id": string,"from_assignee_id"?: string | null,"from_scheduled_at"?: string | null,"from_stage"?: string | null,"from_task_status"?: string | null,"from_test_drive_status"?: string | null,"id"?: string,"occurred_at"?: string,"opportunity_id"?: string | null,"request_id"?: string | null,"shared_channel_confirmed"?: boolean,"to_assignee_id"?: string | null,"to_scheduled_at"?: string | null,"to_stage"?: string | null,"to_task_status"?: string | null,"to_test_drive_status"?: string | null
                   }
                   Update: {
-                    "action"?: string,"actor_id"?: string | null,"contact_id"?: string | null,"entity"?: string,"entity_id"?: string,"from_stage"?: string | null,"id"?: string,"occurred_at"?: string,"opportunity_id"?: string | null,"request_id"?: string | null,"shared_channel_confirmed"?: boolean,"to_stage"?: string | null
+                    "action"?: string,"actor_id"?: string | null,"contact_id"?: string | null,"entity"?: string,"entity_id"?: string,"from_assignee_id"?: string | null,"from_scheduled_at"?: string | null,"from_stage"?: string | null,"from_task_status"?: string | null,"from_test_drive_status"?: string | null,"id"?: string,"occurred_at"?: string,"opportunity_id"?: string | null,"request_id"?: string | null,"shared_channel_confirmed"?: boolean,"to_assignee_id"?: string | null,"to_scheduled_at"?: string | null,"to_stage"?: string | null,"to_task_status"?: string | null,"to_test_drive_status"?: string | null
                   }
                   Relationships: [
                     {
@@ -64,6 +64,12 @@ isOneToOne: false
       referencedRelation: "crm_contacts"
       referencedColumns: ["id"]
     },{
+      foreignKeyName: "crm_events_from_assignee_id_fkey"
+      columns: ["from_assignee_id"]
+isOneToOne: false
+      referencedRelation: "staff_profiles"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "crm_events_opportunity_id_fkey"
       columns: ["opportunity_id"]
 isOneToOne: false
@@ -74,6 +80,12 @@ isOneToOne: false
       columns: ["request_id"]
 isOneToOne: false
       referencedRelation: "crm_requests"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "crm_events_to_assignee_id_fkey"
+      columns: ["to_assignee_id"]
+isOneToOne: false
+      referencedRelation: "staff_profiles"
       referencedColumns: ["id"]
     }
                   ]
@@ -376,11 +388,20 @@ isOneToOne: false
 "crm_create_manual":
 { Args: { "p_allow_shared": boolean,"p_email": string,"p_name": string,"p_operation_id": string,"p_origin": string,"p_phone": string,"p_vehicle_id": string }; Returns: Json
                            },
+"crm_create_opportunity":
+{ Args: { "p_allow_equivalent": boolean,"p_contact_id": string,"p_operation_id": string,"p_origin": string,"p_owner_id": string,"p_vehicle_id": string }; Returns: string
+                           },
+"crm_create_task":
+{ Args: { "p_assignee_id": string,"p_due_at": string,"p_expected_revision": number,"p_kind": string,"p_operation_id": string,"p_opportunity_id": string,"p_title": string }; Returns: string
+                           },
 "crm_edit_contact":
 { Args: { "p_allow_shared": boolean,"p_contact_id": string,"p_email": string,"p_expected_revision": number,"p_name": string,"p_phone": string }; Returns: number
                            },
 "crm_edit_opportunity":
 { Args: { "p_expected_revision": number,"p_opportunity_id": string,"p_owner_id": string,"p_vehicle_id": string }; Returns: number
+                           },
+"crm_edit_task":
+{ Args: { "p_assignee_id": string,"p_due_at": string,"p_expected_revision": number,"p_task_id": string,"p_title": string }; Returns: number
                            },
 "crm_find_contacts":
 { Args: { "p_email": string,"p_phone": string }; Returns: Json
@@ -391,8 +412,14 @@ isOneToOne: false
 "crm_reject_request":
 { Args: { "p_request_id": string }; Returns: string
                            },
+"crm_resolve_task":
+{ Args: { "p_expected_revision": number,"p_status": string,"p_task_id": string }; Returns: number
+                           },
 "crm_transition_opportunity":
 { Args: { "p_confirm_won": boolean,"p_expected_revision": number,"p_loss_reason": string,"p_opportunity_id": string,"p_stage": string }; Returns: number
+                           },
+"crm_update_test_drive":
+{ Args: { "p_expected_revision": number,"p_request_id": string,"p_scheduled_at": string,"p_status": string }; Returns: number
                            },
 "inventory_totals":
 { Args: Record<PropertyKey, never>; Returns: Json

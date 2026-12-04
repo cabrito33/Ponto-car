@@ -149,8 +149,19 @@ select throws_ok($$select pg_temp.new_extra(1,3,true)$$,'23505',null,'chave de c
 select is((select count(*) from public.crm_contacts),1::bigint,'nova oportunidade não duplica o contacto');
 select ok((select contact_id=pg_temp.sched_id('74',1) and origin='site' and owner_id=pg_temp.sched_id('71',1)
  from public.crm_opportunities where id=current_setting('crm_test.extra')::uuid),'oportunidade pertence ao contacto existente');
+select set_config('crm_test.close_task',pg_temp.new_sched_task(4,5,1)::text,true);
+select is(public.crm_transition_opportunity(pg_temp.sched_id('75',5),1,'lost','other',false),2::bigint,'fecha oportunidade com tarefa ativa');
+select ok(exists (select from public.crm_events where entity_id=current_setting('crm_test.close_task')::uuid
+ and from_task_status='open' and to_task_status='cancelled' and to_assignee_id=pg_temp.sched_id('71',1)),
+ 'cancelamento pelo pipeline tem a mesma auditoria estruturada');
 
 reset role;
+delete from auth.users where id=pg_temp.sched_id('71',5);
+select ok((select assignee_id is null from public.crm_tasks where id=current_setting('crm_test.sched_task')::uuid),
+ 'eliminação da conta mantém a tarefa sem responsável');
+select ok(not exists (select from public.crm_events
+ where from_assignee_id=pg_temp.sched_id('71',5) or to_assignee_id=pg_temp.sched_id('71',5)),
+ 'eliminação da conta retira as referências de atribuição da auditoria');
 insert into private.crm_contact_holds(contact_id,case_ref,review_at) values (pg_temp.sched_id('74',1),'QA',now());
 set local role authenticated;
 select throws_ok($$select pg_temp.new_extra(1,2,true)$$,'55000',null,'conservação bloqueia reenvio da oportunidade');
