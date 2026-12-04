@@ -6,8 +6,17 @@ async function checkLayout(page) {
   const { viewport, documentWidth, overflowing } = await page.evaluate(() => {
     const viewport = innerWidth;
     const documentWidth = document.documentElement.scrollWidth;
+    const range = document.createRange();
     const overflowing = documentWidth > viewport ? [...document.querySelectorAll('body *')]
-      .map(element => ({ element, right: Math.round(element.getBoundingClientRect().right) }))
+      .map(element => {
+        let right = element.getBoundingClientRect().right;
+        for (const node of element.childNodes) {
+          if (node.nodeType !== Node.TEXT_NODE || !node.textContent.trim()) continue;
+          range.selectNodeContents(node);
+          right = Math.max(right, ...Array.from(range.getClientRects(), rect => rect.right));
+        }
+        return { element, right: Math.round(right + scrollX) };
+      })
       .filter(({ right }) => right > viewport)
       .sort((a,b) => b.right-a.right).slice(0,8)
       .map(({ element, right }) => `${element.tagName}.${element.getAttribute('class') ?? ''} @${right}`) : [];

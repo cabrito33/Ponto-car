@@ -48,6 +48,11 @@ module.exports = async function crmTotpBrowser({ site, api, key, visitor, authAd
     return response;
   };
   const sensitive = [password];
+  const phases = [];
+  page.on('response', response => {
+    if (new URL(response.url()).pathname === '/admin/crm/mfa/api') phases.push(response.status());
+  });
+  let phase = 'login AAL1';
   const enterCode = async (field, value) => {
     sensitive.push(value);
     await field.fill(value);
@@ -84,6 +89,7 @@ module.exports = async function crmTotpBrowser({ site, api, key, visitor, authAd
     assert.equal(crossSite.status(),403);
 
     await page.getByRole('button',{ name:'Configurar autenticador' }).click();
+    phase = 'inscrição TOTP';
     const qr = page.getByRole('img',{ name:'Código QR do autenticador' });
     await qr.waitFor();
     assert.ok(await qr.evaluate(async image => { await image.decode(); return image.naturalWidth > 0; }),'QR renders locally');
@@ -122,17 +128,20 @@ module.exports = async function crmTotpBrowser({ site, api, key, visitor, authAd
       assert.equal(ok(await identity.client.rpc('crm_mfa_status')).state,'denied');
     }
     assert.ok((await visitor.rpc('crm_mfa_status')).error);
+    phase = 'perfil desativado';
     sql("update public.staff_profiles set active=false where id='" + user.id + "'");
     assert.deepEqual(ok(await client.from('crm_contacts').select('id')),[]);
     await openCrm('/admin/login');
     sql("update public.staff_profiles set active=true where id='" + user.id + "'");
     await access();
+    phase = 'logout';
     await page.getByRole('button',{ name:'Terminar sessão' }).click();
     await page.waitForURL(site+'/admin/login');
     assert.deepEqual(ok(await client.from('crm_contacts').select('id')),[]);
     await openCrm('/admin/login');
 
     await page.setViewportSize({ width:1440,height:950 });
+    phase = 'novo login e desafio';
     await login();
     assert.equal((await browserSession(context)).claims.aal,'aal1');
     await openCrm('/admin/crm/mfa');
@@ -148,6 +157,7 @@ module.exports = async function crmTotpBrowser({ site, api, key, visitor, authAd
     assert.notEqual(challenged.claims.session_id,elevated.claims.session_id);
     const auth = make(key);
     const { user: authenticated } = ok(await auth.auth.getUser(challenged.token));
+    phase = 'remoção e possível substituição do fator';
     const factor = authenticated.factors.find(value=>value.factor_type==='totp' && value.status==='verified');
     if (!factor) throw new Error('Missing verified TOTP factor');
     ok(await authAdmin.mfa.deleteFactor({ id:factor.id,userId:user.id }));
@@ -173,7 +183,7 @@ module.exports = async function crmTotpBrowser({ site, api, key, visitor, authAd
     assert.deepEqual(ok(await direct.from('crm_contacts').select('id')),[]);
   } catch (error) {
     const safeMessage = sensitive.filter(Boolean).reduce((message,value) => message.split(value).join('[redigido]'), String(error));
-    throw new Error(safeMessage);
+    throw new Error(`${phase} · ${new URL(page.url()).pathname} · estados HTTP MFA: ${phases.join(',')}: ${safeMessage}`);
   } finally {
     await browser.close();
     sql("delete from public.crm_contacts where id in (select contact_id from public.crm_contact_points where normalized_value='mfa-crm@example.invalid');" +
