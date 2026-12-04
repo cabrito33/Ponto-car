@@ -85,6 +85,9 @@ module.exports = async function assertCrmConcurrency({ container, sql }) {
   sql("insert into auth.users(id,email) values ('" + actor + "','crm-race-" + actor + "@example.invalid');" +
       "insert into public.staff_profiles(id,name,role,active) values ('" + actor + "','Fixture CRM','admin',true);" +
       "insert into auth.sessions(id,user_id,aal) values ('" + session + "','" + actor + "','aal2');" +
+      "insert into auth.mfa_factors(id,user_id,factor_type,status,created_at,updated_at) values ('" + session + "','" + actor + "','totp','verified',now(),now());" +
+      "update auth.sessions set factor_id='" + session + "' where id='" + session + "';" +
+      "insert into private.crm_totp_bindings(user_id,factor_id) values ('" + actor + "','" + session + "');" +
       "insert into public.crm_requests(id,kind,origin,entry_point,submitted_name,submitted_email) values ('" + request +
       "','general','site','contact','Fixture CRM','" + requestEmail + "')");
   try {

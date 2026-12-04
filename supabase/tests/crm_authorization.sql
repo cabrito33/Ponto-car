@@ -22,6 +22,13 @@ select ('20000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid,
        ('10000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid,
        (case when n = 2 then 'aal1' else 'aal2' end)::auth.aal_level
 from generate_series(1, 6) n;
+insert into auth.mfa_factors(id,user_id,factor_type,status,created_at,updated_at)
+select s.id,s.user_id,'totp','verified',now(),now() from auth.sessions s
+where s.aal='aal2' and s.user_id::text like '10000000-0000-4000-8000-%';
+update auth.sessions s set factor_id=s.id where s.aal='aal2' and s.user_id::text like '10000000-0000-4000-8000-%';
+insert into private.crm_totp_bindings(user_id,factor_id)
+select s.user_id,s.factor_id from auth.sessions s where s.aal='aal2' and s.user_id::text like '10000000-0000-4000-8000-%';
+
 
 insert into public.crm_contacts (id, name) values ('30000000-0000-4000-8000-000000000001', 'Contacto fictício');
 insert into public.crm_contact_points (contact_id, kind, normalized_value)

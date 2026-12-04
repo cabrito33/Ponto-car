@@ -17,6 +17,13 @@ select ('52000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid,
        ('51000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid,
        (case when n = 5 then 'aal1' else 'aal2' end)::auth.aal_level
 from generate_series(1, 5) n;
+insert into auth.mfa_factors(id,user_id,factor_type,status,created_at,updated_at)
+select s.id,s.user_id,'totp','verified',now(),now() from auth.sessions s
+where s.aal='aal2' and s.user_id::text like '51000000-0000-4000-8000-%';
+update auth.sessions s set factor_id=s.id where s.aal='aal2' and s.user_id::text like '51000000-0000-4000-8000-%';
+insert into private.crm_totp_bindings(user_id,factor_id)
+select s.user_id,s.factor_id from auth.sessions s where s.aal='aal2' and s.user_id::text like '51000000-0000-4000-8000-%';
+
 create function pg_temp.crm_ops_claims(n integer, level text default 'aal2') returns void
 language plpgsql as $$
 begin

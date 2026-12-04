@@ -1,6 +1,6 @@
 import { Breadcrumbs } from '../Breadcrumbs';
 import Link from "next/link";
-import { CarFront, LayoutDashboard, History, FolderSync, LogOut } from "lucide-react";
+import { CarFront, LayoutDashboard, History, FolderSync, LogOut, Users } from "lucide-react";
 import { requireAdmin } from "@/lib/supabase/admin";
 export default async function Panel({
   children,
@@ -32,6 +32,10 @@ export default async function Panel({
           <Link href="/admin/atividade">
             <History />
             Atividade
+          </Link>
+          <Link href="/admin/crm" prefetch={false}>
+            <Users />
+            CRM
           </Link>
           <Link href="/admin/reconciliacao">
             <FolderSync />
