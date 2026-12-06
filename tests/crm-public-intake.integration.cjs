@@ -106,6 +106,8 @@ test('public CRM intake on disposable Supabase via verified TLS and Supavisor tr
           "select public.crm_transition_opportunity(null,1,'contacted',null,false)",
           'select public.inventory_totals()',
           'set role authenticated',
+          "select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true)",
+          "select set_config('request.jwt.claims','{}',true)",
         ]) await assert.rejects(client.query(statement), { code: '42501' }, statement);
       });
     });

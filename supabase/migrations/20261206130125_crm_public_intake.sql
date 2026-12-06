@@ -95,8 +95,6 @@ language plpgsql security definer
 set search_path = ''
 set timezone = 'UTC'
 set lock_timeout = '1500ms'
-set "request.jwt.claim.sub" = ''
-set "request.jwt.claims" = ''
 as $$
 declare
   stamp timestamptz := clock_timestamp();
