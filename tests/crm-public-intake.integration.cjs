@@ -388,6 +388,10 @@ test('public CRM intake on disposable Supabase via verified TLS and Supavisor tr
 
           // Full submission checks at 1440px
           const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'pt-PT' });
+          const browserIp = ip();
+          await context.route('**/api/crm/pedidos', route => route.continue({
+            headers: { ...route.request().headers(), 'x-vercel-forwarded-for': browserIp },
+          }));
           const page = await context.newPage();
           const baseContacts = await count('public.crm_contacts');
           const baseOpps = await count('public.crm_opportunities');
@@ -399,7 +403,7 @@ test('public CRM intake on disposable Supabase via verified TLS and Supavisor tr
           await page.getByLabel('Email').fill(emailGeneral);
           await page.getByLabel(/Mensagem/).fill('Pedido geral de teste.');
           await page.getByRole('button', { name: 'Enviar mensagem' }).click();
-          await page.getByRole('status').waitFor();
+          await page.getByRole('status').filter({ hasText: 'Pedido registado' }).waitFor();
           assert.equal(await count('public.crm_requests', "submitted_email=$1 and kind='general' and status='pending'", [emailGeneral]), 1);
 
           // 2. Trade-in with desired vehicle
@@ -412,7 +416,7 @@ test('public CRM intake on disposable Supabase via verified TLS and Supavisor tr
           await page.getByLabel(/^Nome/).fill('Cliente QA Retoma');
           await page.getByLabel('Email').fill(emailTrade);
           await page.getByRole('button', { name: 'Enviar proposta de retoma' }).click();
-          await page.getByRole('status').waitFor();
+          await page.getByRole('status').filter({ hasText: 'Pedido registado' }).waitFor();
           assert.equal(await count('public.crm_requests', "submitted_email=$1 and kind='trade_in' and status='pending' and vehicle_id=$2", [emailTrade, vehicles[0]]), 1);
 
           // 3. Vehicle info + Test-drive on available vehicle (including Lisbon DST check)
@@ -429,7 +433,7 @@ test('public CRM intake on disposable Supabase via verified TLS and Supavisor tr
           await page.getByLabel('Início da preferência').fill('2040-07-01T10:00');
           await page.getByLabel('Fim da preferência').fill('2040-07-01T11:30');
           await page.getByRole('button', { name: 'Pedir test-drive' }).click();
-          await page.getByRole('status').waitFor();
+          await page.getByRole('status').filter({ hasText: 'Pedido registado' }).waitFor();
           assert.equal(await count('public.crm_requests', "submitted_email=$1 and kind='test_drive' and status='pending'", [emailDrive]), 1);
 
           // 4. Reserved vehicle does not offer test-drive tab
