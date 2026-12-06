@@ -74,6 +74,7 @@ jobs:
     env:
       NEXT_TELEMETRY_DISABLED: '1'
       PONTOCAR_EPHEMERAL_TEST: '1'
+      SUPABASE_DB_POOLER_ENABLED: 'true'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -96,7 +97,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Start disposable Supabase with versioned migrations
-        run: npx --yes supabase@3.4.0 start -x realtime,imgproxy,mailpit,studio,edge-runtime,logflare,vector,supavisor > /dev/null 2>&1
+        run: npx --yes supabase@3.4.0 start -x realtime,imgproxy,mailpit,studio,edge-runtime,logflare,vector > /dev/null 2>&1
       - name: Security advisors
         run: npx --yes supabase@3.4.0 db advisors --type security --level warn --fail-on error
       - name: Generate database types
@@ -109,6 +110,8 @@ jobs:
           retention-days: 3
       - name: CRM SQL authorization and integrity tests
         run: npx --yes supabase@3.4.0 test db supabase/tests/crm_authorization.sql supabase/tests/crm_operations.sql supabase/tests/crm_pipeline.sql supabase/tests/crm_scheduling.sql
+      - name: CRM public intake SQL privileges and integrity
+        run: npx --yes supabase@3.4.0 test db supabase/tests/crm_public_intake.sql
       - run: diff -q database.types.ts src/lib/supabase/database.types.ts
       - name: Install isolated browser test tooling
         if: steps.scope.outputs.browser == 'true'
@@ -118,6 +121,8 @@ jobs:
       - run: node --test tests/supabase.integration.cjs
         env:
           PLAYWRIGHT_MODULE: ${{ steps.scope.outputs.browser == 'true' && '/tmp/ponto-browser/node_modules/playwright' || '' }}
+      - name: CRM public intake over TLS and transaction pooling
+        run: node --test tests/crm-public-intake.integration.cjs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always() && steps.scope.outputs.browser == 'true'
         with:

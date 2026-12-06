@@ -3,6 +3,16 @@ const assert = require('node:assert/strict');
 const { demoCars } = require('../src/lib/catalog/demo.ts');
 
 const origin = process.env.TEST_ORIGIN || 'http://localhost:3000';
+test('public CRM intake is disabled in demo mode', async () => {
+  const response = await fetch(new URL('/api/crm/pedidos', origin), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ kind: 'general', name: 'QA', email: 'demo@example.invalid' }),
+  });
+  assert.equal(response.status, 404);
+  assert.equal((await response.json()).code, 'disabled');
+  assert.match(response.headers.get('cache-control'), /no-store/);
+});
 const routes = ['/', '/stock', '/contactos', '/servicos', '/servicos/financiamento', '/servicos/compramos-o-seu-carro', '/servicos/viatura-sob-encomenda', '/sobre-nos', '/termos-de-uso', '/politica-de-privacidade', '/politica-de-cookies', '/selecionadas', '/stock/bmw-116-d-m-sport-2019'];
 routes.push(...demoCars.map(car => '/stock/' + car.slug).filter(route => !routes.includes(route)));
 

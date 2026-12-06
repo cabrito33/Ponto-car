@@ -110,6 +110,14 @@ test('fresh local stack: migrations, Data API, Storage, SSR catalogue and staff 
     await new Promise(r=>setTimeout(r,500));
   }
   assert.ok(ready);
+  await t.test('public CRM intake requires explicit activation in live catalogue mode', async () => {
+    const response = await fetch(site + '/api/crm/pedidos', {
+      method:'POST', headers:{ 'Content-Type':'application/json' },
+      body:JSON.stringify({ kind:'general', name:'QA', email:'disabled@example.invalid' }),
+    });
+    assert.equal(response.status, 404);
+    assert.equal((await response.json()).code, 'disabled');
+  });
   if (process.env.PLAYWRIGHT_MODULE) await t.test('CRM management and real Supabase TOTP at 320–1440 px', () =>
     require('./crm-totp-browser.cjs')({site,api,key,visitor,authAdmin,users,ok,sql,make}));
   await t.test('empty live home and anonymous admin redirect', async () => {
