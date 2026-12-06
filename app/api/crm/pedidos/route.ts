@@ -7,7 +7,7 @@ export const runtime = 'nodejs';
 export const maxDuration = 10;
 
 const limit = 8 * 1024;
-const received = { code: 'received', message: 'Receção processada.' };
+const received = { code: 'received', message: 'Envio processado' };
 const invalid = { code: 'invalid', message: 'Reveja os dados do pedido.' };
 const unavailable = { code: 'unavailable', message: 'O serviço está temporariamente indisponível.' };
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import Link from 'next/link';
 import { CalendarClock, Info, ArrowRightLeft } from 'lucide-react';
 import { PublicIntakeForm } from './PublicIntakeForm';
@@ -17,7 +17,29 @@ export function VehicleInquiryPanel({
   vehicleStatus,
 }: VehicleInquiryPanelProps) {
   const isAvailable = vehicleStatus === 'Disponível';
+  const uid = useId();
   const [mode, setMode] = useState<'vehicle_info' | 'test_drive'>('vehicle_info');
+  const [locked, setLocked] = useState(false);
+  const infoTabRef = useRef<HTMLButtonElement>(null);
+  const driveTabRef = useRef<HTMLButtonElement>(null);
+
+  const handleTabKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (locked) return;
+    let next: typeof mode;
+    switch (event.key) {
+      case 'Home': next = 'vehicle_info'; break;
+      case 'End': next = 'test_drive'; break;
+      case 'ArrowLeft':
+      case 'ArrowRight':
+        next = mode === 'vehicle_info' ? 'test_drive' : 'vehicle_info';
+        break;
+      default: return;
+    }
+
+    event.preventDefault();
+    setMode(next);
+    (next === 'vehicle_info' ? infoTabRef : driveTabRef).current?.focus();
+  };
 
   return (
     <section
@@ -41,7 +63,10 @@ export function VehicleInquiryPanel({
 
         <Link
           href={`/servicos/compramos-o-seu-carro?viatura=${encodeURIComponent(vehicleId)}`}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-bg-3 hover:border-silver border border-line text-xs font-bold text-text transition-colors"
+          aria-disabled={locked || undefined}
+          tabIndex={locked ? -1 : undefined}
+          onClick={event => { if (locked) event.preventDefault(); }}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-bg-3 hover:border-silver border border-line text-xs font-bold text-text transition-colors aria-disabled:opacity-60"
         >
           <ArrowRightLeft className="w-3.5 h-3.5 text-brand" />
           <span>Propor retoma</span>
@@ -49,11 +74,16 @@ export function VehicleInquiryPanel({
       </div>
 
       {isAvailable ? (
-        <div role="tablist" aria-label="Tipo de pedido" className="flex flex-wrap gap-2">
+        <div role="tablist" aria-label="Tipo de pedido" onKeyDown={handleTabKey} className="flex flex-wrap gap-2">
           <button
+            ref={infoTabRef}
+            id={`${uid}-vehicle_info`}
             type="button"
             role="tab"
             aria-selected={mode === 'vehicle_info'}
+            aria-controls={`${uid}-panel`}
+            tabIndex={mode === 'vehicle_info' ? 0 : -1}
+            disabled={locked}
             onClick={() => setMode('vehicle_info')}
             className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-colors border ${
               mode === 'vehicle_info'
@@ -65,9 +95,14 @@ export function VehicleInquiryPanel({
             <span>Pedir informação</span>
           </button>
           <button
+            ref={driveTabRef}
+            id={`${uid}-test_drive`}
             type="button"
             role="tab"
             aria-selected={mode === 'test_drive'}
+            aria-controls={`${uid}-panel`}
+            tabIndex={mode === 'test_drive' ? 0 : -1}
+            disabled={locked}
             onClick={() => setMode('test_drive')}
             className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-colors border ${
               mode === 'test_drive'
@@ -86,12 +121,19 @@ export function VehicleInquiryPanel({
         </p>
       )}
 
-      <PublicIntakeForm
-        key={mode}
-        kind={isAvailable ? mode : 'vehicle_info'}
-        vehicleId={vehicleId}
-        vehicleLabel={vehicleLabel}
-      />
+      <div
+        id={`${uid}-panel`}
+        role={isAvailable ? 'tabpanel' : undefined}
+        aria-labelledby={isAvailable ? `${uid}-${mode}` : undefined}
+      >
+        <PublicIntakeForm
+          key={mode}
+          kind={isAvailable ? mode : 'vehicle_info'}
+          vehicleId={vehicleId}
+          vehicleLabel={vehicleLabel}
+          onSubmissionLockChange={setLocked}
+        />
+      </div>
     </section>
   );
 }

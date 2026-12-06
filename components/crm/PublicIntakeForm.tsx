@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { AlertCircle, CheckCircle2, Loader2, Mail, MessageCircle, Phone, Send } from 'lucide-react';
 import { siteConfig } from '@/config/site-config';
@@ -8,7 +8,6 @@ import type { LisbonOffset } from '@/lib/crm/lisbon-time';
 import {
   mapIntakeHttpResponse,
   validateIntakePayload,
-  type AmbiguousOffsetOption,
   type IntakeFieldErrors,
   type IntakeFieldName,
   type IntakeFormValues,
@@ -28,6 +27,7 @@ interface PublicIntakeFormProps {
   vehicles?: IntakeVehicleOption[];
   submitLabel?: string;
   onSuccess?: () => void;
+  onSubmissionLockChange?: (locked: boolean) => void;
 }
 
 function createInitialValues(kind: PublicIntakeKind, vehicleId = ''): IntakeFormValues {
@@ -64,6 +64,7 @@ export function PublicIntakeForm({
   vehicles,
   submitLabel,
   onSuccess,
+  onSubmissionLockChange,
 }: PublicIntakeFormProps) {
   const uid = useId();
   const ready = useSyncExternalStore(subscribeToHydration, clientSnapshot, serverSnapshot);
@@ -71,9 +72,6 @@ export function PublicIntakeForm({
   const [values, setValues] = useState<IntakeFormValues>(() => createInitialValues(kind, vehicleId));
   const [touched, setTouched] = useState<Partial<Record<IntakeFieldName, boolean>>>({});
   const [submittedAttempt, setSubmittedAttempt] = useState(false);
-  const [errors, setErrors] = useState<IntakeFieldErrors>({});
-  const [fromAmbiguous, setFromAmbiguous] = useState<AmbiguousOffsetOption[]>([]);
-  const [untilAmbiguous, setUntilAmbiguous] = useState<AmbiguousOffsetOption[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [retryCountdown, setRetryCountdown] = useState(0);
   const [serverFeedback, setServerFeedback] = useState<{
@@ -100,34 +98,33 @@ export function PublicIntakeForm({
     return () => window.clearInterval(timer);
   }, [retryCountdown]);
 
-  const runValidation = (nextValues: IntakeFormValues, showAll: boolean) => {
-    const res = validateIntakePayload(nextValues);
-    setFromAmbiguous(res.preferred.fromAmbiguous);
-    setUntilAmbiguous(res.preferred.untilAmbiguous);
-    if (res.ok) {
-      setErrors({});
-      return res;
-    }
-    if (showAll) {
-      setErrors(res.errors);
-    } else {
-      const filtered: IntakeFieldErrors = {};
-      for (const [key, msg] of Object.entries(res.errors) as Array<[IntakeFieldName, string]>) {
-        if (touched[key] || (key === 'contact' && (touched.email || touched.phone))) {
-          filtered[key] = msg;
-        }
+  useEffect(() => {
+    if (!isSubmitting && !uncertain) return;
+    const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener('beforeunload', warnBeforeLeaving);
+    return () => window.removeEventListener('beforeunload', warnBeforeLeaving);
+  }, [isSubmitting, uncertain]);
+
+  const validation = useMemo(() => validateIntakePayload(values), [values]);
+  const { fromAmbiguous, untilAmbiguous } = validation.preferred;
+  const errors: IntakeFieldErrors = {};
+  if (!validation.ok) {
+    for (const [field, message] of Object.entries(validation.errors) as Array<[IntakeFieldName, string]>) {
+      if (submittedAttempt || touched[field] || (field === 'contact' && touched.email && touched.phone)) {
+        errors[field] = message;
       }
-      setErrors(filtered);
     }
-    return res;
-  };
+  }
 
   const updateField = <K extends keyof IntakeFormValues>(field: K, val: IntakeFormValues[K]) => {
+    if (inFlightRef.current || uncertain) return;
     setValues((prev) => {
       const next = { ...prev, [field]: val };
       if (field === 'preferredFrom') next.preferredFromOffset = '';
       if (field === 'preferredUntil') next.preferredUntilOffset = '';
-      runValidation(next, submittedAttempt);
       return next;
     });
     if (serverFeedback?.type === 'error') {
@@ -136,28 +133,7 @@ export function PublicIntakeForm({
   };
 
   const handleBlur = (field: IntakeFieldName) => {
-    setTouched((prev) => {
-      const nextTouched = { ...prev, [field]: true };
-      const res = validateIntakePayload(values);
-      setFromAmbiguous(res.preferred.fromAmbiguous);
-      setUntilAmbiguous(res.preferred.untilAmbiguous);
-      if (res.ok) {
-        setErrors({});
-      } else {
-        const filtered: IntakeFieldErrors = {};
-        for (const [key, msg] of Object.entries(res.errors) as Array<[IntakeFieldName, string]>) {
-          if (
-            submittedAttempt ||
-            nextTouched[key] ||
-            (key === 'contact' && nextTouched.email && nextTouched.phone)
-          ) {
-            filtered[key] = msg;
-          }
-        }
-        setErrors(filtered);
-      }
-      return nextTouched;
-    });
+    setTouched((prev) => ({ ...prev, [field]: true }));
   };
 
   const focusFirstInvalid = (fieldErrors: IntakeFieldErrors) => {
@@ -186,28 +162,42 @@ export function PublicIntakeForm({
     }
   };
 
+  const abandonSubmission = () => {
+    if (inFlightRef.current || !uncertain) return;
+    const confirmed = window.confirm('O envio original pode já ter sido processado. Se enviar novamente como novo pedido, poderá criar um duplicado. Quer abandonar o envio original?');
+    if (!confirmed) return;
+
+    pendingSubmissionRef.current = null;
+    setUncertain(false);
+    setServerFeedback(null);
+    onSubmissionLockChange?.(false);
+    window.requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>('[data-field="name"]')?.focus());
+  };
+
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!ready || inFlightRef.current || retryCountdown > 0) return;
 
     setSubmittedAttempt(true);
-    const validation = uncertain && pendingSubmissionRef.current ? null : runValidation(values, true);
-    if (validation && !validation.ok) {
-      if (validation.formError) {
-        setServerFeedback({ type: 'error', message: validation.formError, showAlternatives: false });
+    const checked = uncertain ? null : validateIntakePayload(values);
+    if (checked && !checked.ok) {
+      if (checked.formError) {
+        setServerFeedback({ type: 'error', message: checked.formError, showAlternatives: false });
       }
-      focusFirstInvalid(validation.errors);
+      focusFirstInvalid(checked.errors);
       return;
     }
 
     inFlightRef.current = true;
     setIsSubmitting(true);
     setServerFeedback(null);
+    onSubmissionLockChange?.(true);
+    let keepLocked = uncertain;
 
     try {
       let submission = pendingSubmissionRef.current;
-      if (validation?.ok && (!submission || submission.json !== validation.json)) {
-        submission = { key: crypto.randomUUID(), json: validation.json };
+      if (checked?.ok && (!submission || submission.json !== checked.json)) {
+        submission = { key: crypto.randomUUID(), json: checked.json };
         pendingSubmissionRef.current = submission;
       }
 
@@ -231,22 +221,21 @@ export function PublicIntakeForm({
 
       if (outcome.ok) {
         const reply: unknown = await response.json();
-        if (!reply || typeof reply !== 'object' || !('code' in reply) || reply.code !== 'received') throw new Error('Unconfirmed response');
+        if (!reply || typeof reply !== 'object' || !('code' in reply) || reply.code !== 'received') {
+          throw new Error('Unconfirmed response');
+        }
         pendingSubmissionRef.current = null;
-        setUncertain(false);
+        keepLocked = false;
         setValues(createInitialValues(kind, vehicleId));
         setTouched({});
         setSubmittedAttempt(false);
-        setErrors({});
-        setFromAmbiguous([]);
-        setUntilAmbiguous([]);
         setServerFeedback({ type: 'success', message: outcome.message });
         onSuccess?.();
         window.requestAnimationFrame(() => feedbackRef.current?.focus());
         return;
       }
 
-      if (outcome.isAmbiguous || outcome.isConflict) setUncertain(true);
+      if (outcome.isAmbiguous || outcome.isConflict) keepLocked = true;
       if (outcome.retryAfterSeconds) {
         setRetryCountdown(outcome.retryAfterSeconds);
       }
@@ -257,7 +246,7 @@ export function PublicIntakeForm({
       });
       window.requestAnimationFrame(() => feedbackRef.current?.focus());
     } catch {
-      setUncertain(true);
+      keepLocked = pendingSubmissionRef.current !== null;
       setServerFeedback({
         type: 'error',
         message:
@@ -268,6 +257,8 @@ export function PublicIntakeForm({
     } finally {
       inFlightRef.current = false;
       setIsSubmitting(false);
+      setUncertain(keepLocked);
+      onSubmissionLockChange?.(keepLocked);
     }
   };
 
@@ -322,6 +313,7 @@ export function PublicIntakeForm({
     <form
       ref={formRef}
       method="post"
+      action="/api/crm/pedidos"
       noValidate
       onSubmit={handleSubmit}
       className="space-y-4 text-xs font-semibold relative"
@@ -785,7 +777,9 @@ export function PublicIntakeForm({
       </fieldset>
 
       {uncertain && (
-        <p role="status" className="text-xs text-text-muted">O resultado do envio pode ser incerto. Repita o mesmo pedido ou contacte o stand para confirmar o estado. Não altere os dados até resolver este envio.</p>
+        <p role="status" className="text-xs text-text-muted">
+          O envio pode já ter sido processado. Repita o mesmo pedido ou contacte o stand para confirmar o estado.
+        </p>
       )}
       {serverFeedback?.type === 'error' && (
         <div
@@ -848,6 +842,16 @@ export function PublicIntakeForm({
           </>
         )}
       </button>
+      {uncertain && (
+        <button
+          type="button"
+          disabled={isSubmitting}
+          onClick={abandonSubmission}
+          className="block rounded px-2 py-1 text-text underline underline-offset-2 disabled:opacity-60"
+        >
+          Abandonar o envio original
+        </button>
+      )}
     </form>
   );
 }

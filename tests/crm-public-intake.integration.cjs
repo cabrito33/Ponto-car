@@ -197,7 +197,9 @@ test('public CRM intake on disposable Supabase via verified TLS and Supavisor tr
           preferredWindow: { from: date + 'T10:00', until: date + 'T12:00' } }),
       ];
       for (const input of inputs) {
-        assert.equal((await post(input)).status, 202, input.kind);
+        const result = await post(input);
+        assert.equal(result.status, 202, input.kind);
+        assert.equal(result.reply.message, 'Envio processado');
         const row = (await admin.query(
           'select id,kind,status,origin,entry_point,opportunity_id,vehicle_label from public.crm_requests where submitted_email=$1',
           [input.email])).rows[0];
@@ -389,19 +391,63 @@ test('public CRM intake on disposable Supabase via verified TLS and Supavisor tr
             await context.close();
           }
 
+          const noScript = await browser.newContext({ javaScriptEnabled: false });
+          const staticPage = await noScript.newPage();
+          const staticRequests = [];
+          staticPage.on('request', request => staticRequests.push(request));
+          await staticPage.goto(sites[0] + '/contactos');
+          const staticForm = staticPage.locator('form').filter({ has: staticPage.getByRole('button', { name: 'Enviar mensagem' }) });
+          assert.equal(await staticForm.getAttribute('method'), 'post');
+          assert.ok(await staticPage.getByLabel(/^Nome/).isDisabled());
+          assert.ok(await staticPage.getByLabel('Email').isDisabled());
+          assert.ok(await staticPage.getByRole('button', { name: 'Enviar mensagem' }).isDisabled());
+          await staticPage.keyboard.press('Enter');
+          assert.equal(staticPage.url(), sites[0] + '/contactos');
+          assert.ok(!staticRequests.some(request => request.method() === 'POST'));
+          await noScript.close();
+
           // Full submission checks at 1440px
           const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'pt-PT' });
           await context.route('**/api/crm/pedidos', route => route.continue({
             headers: { ...route.request().headers(), 'x-vercel-forwarded-for': ip() },
           }));
           const page = await context.newPage();
+          const requests = [];
+          const errors = [];
+          const privateValues = [];
+          page.on('request', request => requests.push({ url: request.url(), method: request.method() }));
+          page.on('pageerror', error => errors.push(error.message));
+          page.on('console', message => {
+            if (message.type() !== 'error') return;
+            const expected = message.location().url === sites[0] + path &&
+              /^Failed to load resource: (?:net::ERR_FAILED|the server responded with a status of (?:400|409|422|429|503)\b)/.test(message.text());
+            if (!expected) errors.push(message.text());
+          });
+          page.setDefaultTimeout(10_000);
+          const focused = locator => locator.and(page.locator(':focus')).waitFor();
+          const processed = page.getByRole('status').filter({ hasText: 'Envio processado' });
+          const errorFeedback = page.locator('form [role="alert"][tabindex="-1"]');
+          async function submit(button, expectedStatus) {
+            const response = page.waitForResponse(item => item.url() === sites[0] + path && item.request().method() === 'POST');
+            await button.click();
+            const result = await response;
+            assert.equal(result.status(), expectedStatus);
+            return result.request();
+          }
           const baseContacts = await count('public.crm_contacts');
           const baseOpps = await count('public.crm_opportunities');
 
           // 1. General contact
           const emailGeneral = uniqueEmail();
+          privateValues.push(emailGeneral, 'Cliente QA Geral', 'Pedido geral de teste.');
           await page.goto(sites[0] + '/contactos');
-          await page.getByLabel(/^Nome/).fill('Cliente QA Geral');
+          const sendGeneral = page.getByRole('button', { name: 'Enviar mensagem' });
+          await sendGeneral.and(page.locator(':enabled')).focus();
+          await page.keyboard.press('Enter');
+          await focused(page.getByLabel(/^Nome/));
+          await page.keyboard.type('Cliente QA Geral');
+          await page.keyboard.press('Tab');
+          await focused(page.getByLabel('Email'));
           await page.getByLabel('Email').fill(emailGeneral);
           await page.getByLabel(/Mensagem/).fill('Pedido geral de teste.');
           let lostSubmission;
@@ -415,16 +461,21 @@ test('public CRM intake on disposable Supabase via verified TLS and Supavisor tr
           await page.getByRole('button', { name: 'Repetir o mesmo pedido' }).waitFor();
           assert.ok(await page.getByLabel('Email').isDisabled());
           assert.equal(await page.getByLabel('Email').inputValue(), emailGeneral);
-          const replay = page.waitForRequest(req => req.url().endsWith(path) && req.method() === 'POST');
-          await page.getByRole('button', { name: 'Repetir o mesmo pedido' }).click();
-          const replayRequest = await replay;
+          assert.equal(await admitted(emailGeneral), 1, 'the original committed before the response was lost');
+          await focused(errorFeedback);
+          const abandon = page.getByRole('button', { name: 'Abandonar o envio original' });
+          page.once('dialog', dialog => dialog.dismiss());
+          await abandon.click();
+          assert.ok(await page.getByLabel('Email').isDisabled());
+          const replayRequest = await submit(page.getByRole('button', { name: 'Repetir o mesmo pedido' }), 202);
           assert.deepEqual({ key: replayRequest.headers()['idempotency-key'], body: replayRequest.postData() }, lostSubmission);
-          await page.getByRole('status').filter({ hasText: 'Envio processado' }).waitFor();
-          assert.ok(!decodeURIComponent(page.url()).includes(emailGeneral));
+          await processed.waitFor();
+          await focused(processed);
           assert.equal(await count('public.crm_requests', "submitted_email=$1 and kind='general' and status='pending'", [emailGeneral]), 1);
 
           // 2. Trade-in with desired vehicle
           const emailTrade = uniqueEmail();
+          privateValues.push(emailTrade, 'Cliente QA Retoma', 'Marca Fictícia', 'Modelo Fictício');
           await page.goto(sites[0] + '/servicos/compramos-o-seu-carro?viatura=' + browserVehicle);
           await page.getByLabel(/^Marca/).fill('Marca Fictícia');
           await page.getByLabel(/^Modelo/).fill('Modelo Fictício');
@@ -432,23 +483,31 @@ test('public CRM intake on disposable Supabase via verified TLS and Supavisor tr
           await page.getByLabel(/^Quilómetros/).fill('95000');
           await page.getByLabel(/^Nome/).fill('Cliente QA Retoma');
           await page.getByLabel('Email').fill(emailTrade);
-          await page.getByRole('button', { name: 'Enviar proposta de retoma' }).click();
-          await page.getByRole('status').filter({ hasText: 'Envio processado' }).waitFor();
+          await submit(page.getByRole('button', { name: 'Enviar proposta de retoma' }), 202);
+          await processed.waitFor();
           assert.equal(await count('public.crm_requests', "submitted_email=$1 and kind='trade_in' and status='pending' and vehicle_id=$2", [emailTrade, browserVehicle]), 1);
 
           // 3. Vehicle information on an available vehicle.
           const emailInfo = uniqueEmail();
+          privateValues.push(emailInfo, 'Cliente QA Informação');
           await page.goto(sites[0] + '/stock/crm-intake-' + browserVehicle);
           await page.getByLabel(/^Nome/).fill('Cliente QA Informação');
           await page.getByLabel('Email').fill(emailInfo);
-          await page.getByRole('button', { name: 'Pedir informação', exact: true }).click();
-          await page.getByRole('status').filter({ hasText: 'Envio processado' }).waitFor();
+          await submit(page.getByRole('button', { name: 'Pedir informação', exact: true }), 202);
+          await processed.waitFor();
           assert.equal(await count('public.crm_requests', "submitted_email=$1 and kind='vehicle_info' and status='pending' and vehicle_id=$2", [emailInfo, browserVehicle]), 1);
 
           // 4. Test-drive with Lisbon DST validation.
           const emailDrive = uniqueEmail();
+          privateValues.push(emailDrive, 'Cliente QA TestDrive');
           await page.goto(sites[0] + '/stock/crm-intake-' + browserVehicle);
-          await page.getByRole('tab', { name: 'Pedir test-drive' }).click();
+          const infoTab = page.getByRole('tab', { name: 'Pedir informação' });
+          const driveTab = page.getByRole('tab', { name: 'Pedir test-drive' });
+          await page.getByLabel(/^Nome/).and(page.locator(':enabled')).waitFor();
+          await infoTab.focus();
+          await page.keyboard.press('ArrowRight');
+          await focused(driveTab);
+          assert.equal(await driveTab.getAttribute('aria-selected'), 'true');
           await page.getByLabel(/^Nome/).fill('Cliente QA TestDrive');
           await page.getByLabel('Email').fill(emailDrive);
           await page.getByLabel('Início da preferência').fill('2040-03-25T01:30');
@@ -458,11 +517,45 @@ test('public CRM intake on disposable Supabase via verified TLS and Supavisor tr
 
           await page.getByLabel('Início da preferência').fill('2040-07-01T10:00');
           await page.getByLabel('Fim da preferência').fill('2040-07-01T11:30');
-          await page.getByRole('button', { name: 'Pedir test-drive' }).click();
-          await page.getByRole('status').filter({ hasText: 'Envio processado' }).waitFor();
+          let markDriveStarted;
+          const driveStarted = new Promise(resolve => { markDriveStarted = resolve; });
+          let resumeDrive;
+          const drivePaused = new Promise(resolve => { resumeDrive = resolve; });
+          await page.route('**/api/crm/pedidos', async route => {
+            markDriveStarted();
+            await drivePaused;
+            await route.fallback();
+          }, { times: 1 });
+          const driveSubmit = page.getByRole('button', { name: 'Pedir test-drive' });
+          const driveResponse = submit(driveSubmit, 202);
+          try {
+            await Promise.race([driveStarted, driveResponse]);
+            assert.ok(await page.getByLabel('Email').isDisabled());
+            assert.ok(await infoTab.isDisabled());
+            assert.ok(await driveTab.isDisabled());
+            assert.ok(await page.getByRole('link', { name: 'Propor retoma', exact: true }).isDisabled());
+            assert.ok(await page.getByRole('button', { name: 'A enviar pedido...' }).isDisabled());
+          } finally {
+            resumeDrive();
+            await driveResponse;
+          }
+          await processed.waitFor();
           assert.equal(await count('public.crm_requests', "submitted_email=$1 and kind='test_drive' and status='pending'", [emailDrive]), 1);
 
           assert.equal(await count('public.crm_test_drives d join public.crm_requests r on r.id=d.request_id', "r.submitted_email=$1 and d.status='requested' and d.scheduled_at is null", [emailDrive]), 1);
+
+          await page.getByRole('button', { name: 'Enviar outro pedido' }).click();
+          const unavailableEmail = uniqueEmail();
+          const unavailableName = 'Cliente QA Indisponível';
+          privateValues.push(unavailableEmail, unavailableName);
+          await page.getByLabel(/^Nome/).fill(unavailableName);
+          await page.getByLabel('Email').fill(unavailableEmail);
+          await admin.query("update public.vehicles set estado = 'Reservado' where id = $1", [browserVehicle]);
+          await submit(driveSubmit, 422);
+          await errorFeedback.filter({ hasText: /já não se encontra disponível/ }).waitFor();
+          await focused(errorFeedback);
+          assert.equal(await page.getByLabel('Email').inputValue(), unavailableEmail);
+          assert.equal(await admitted(unavailableEmail), 0);
 
           // Reserved and sold vehicles do not offer test-drive tab
           await page.goto(sites[0] + '/stock/crm-intake-' + vehicles[1]);
@@ -470,6 +563,60 @@ test('public CRM intake on disposable Supabase via verified TLS and Supavisor tr
           await page.goto(sites[0] + '/stock/crm-intake-' + vehicles[0]);
           assert.equal(await page.getByRole('tab', { name: 'Pedir test-drive' }).count(), 0);
 
+          await page.goto(sites[0] + '/contactos');
+          const errorEmail = uniqueEmail();
+          const errorName = 'Cliente QA Erros';
+          const errorMessage = 'Mensagem preservada perante falhas.';
+          privateValues.push(errorEmail, errorName, errorMessage);
+          await page.getByLabel(/^Nome/).fill(errorName);
+          await page.getByLabel('Email').fill(errorEmail);
+          await page.getByLabel(/Mensagem/).fill(errorMessage);
+          let originalKey;
+          let originalBody;
+          for (const [status, code, feedback, locked] of [
+            [400, 'invalid', /Reveja os dados/, false],
+            [429, 'limited', /Limite de pedidos atingido/, false],
+            [503, 'unavailable', /temporariamente indisponível/, true],
+            [409, 'conflict', /Não foi possível reconciliar/, true],
+          ]) {
+            await page.route('**/api/crm/pedidos', route => route.fulfill({
+              status, json: { code }, headers: status === 429 ? { 'retry-after': '2' } : {},
+            }), { times: 1 });
+            const button = page.getByRole('button', { name: status === 409 ? 'Repetir o mesmo pedido' : 'Enviar mensagem' });
+            const outbound = await submit(button, status);
+            originalKey ??= outbound.headers()['idempotency-key'];
+            originalBody ??= outbound.postData();
+            assert.equal(outbound.headers()['idempotency-key'], originalKey);
+            assert.equal(outbound.postData(), originalBody);
+            await errorFeedback.filter({ hasText: feedback }).waitFor();
+            await focused(errorFeedback);
+            assert.equal(await page.getByLabel(/^Nome/).inputValue(), errorName);
+            assert.equal(await page.getByLabel('Email').inputValue(), errorEmail);
+            assert.equal(await page.getByLabel(/Mensagem/).inputValue(), errorMessage);
+            assert.equal(await page.getByLabel('Email').isDisabled(), locked);
+            if (status === 429) {
+              const waiting = page.getByRole('button', { name: /Aguarde \d+s/ });
+              assert.ok(await waiting.isDisabled());
+              await waiting.waitFor({ state: 'hidden' });
+            }
+          }
+          assert.equal(await admitted(errorEmail), 0);
+          page.once('dialog', dialog => dialog.accept());
+          await abandon.click();
+          await focused(page.getByLabel(/^Nome/));
+          assert.equal(await page.getByLabel('Email').inputValue(), errorEmail);
+          const newRequest = await submit(sendGeneral, 202);
+          assert.notEqual(newRequest.headers()['idempotency-key'], originalKey);
+          assert.equal(newRequest.postData(), originalBody);
+          await processed.waitFor();
+          assert.equal(await admitted(errorEmail), 1);
+
+          for (const request of requests) {
+            const decoded = decodeURIComponent(new URL(request.url).pathname + new URL(request.url).search).replaceAll('+', ' ');
+            assert.ok(privateValues.every(value => !decoded.includes(value)), 'personal data found in a browser URL');
+            if (request.url === sites[0] + path) assert.equal(request.method, 'POST');
+          }
+          assert.deepEqual(errors, [], 'unexpected browser console errors');
           assert.equal(await count('public.crm_contacts'), baseContacts);
           assert.equal(await count('public.crm_opportunities'), baseOpps);
           await context.close();
