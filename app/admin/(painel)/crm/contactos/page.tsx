@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { requireCrm } from '@/lib/supabase/crm-auth';
 import { fetchCrmContacts } from '@/lib/crm/queries';
 import { CrmNav } from '../CrmNav';
@@ -16,6 +17,7 @@ export default async function CrmContactsPage() {
           <h1 className="font-display text-3xl font-bold">Contactos</h1>
           <p className="admin-muted">Diretório de clientes e canais de contacto registados.</p>
         </div>
+        <Link prefetch={false} href="/admin/crm/contactos/novo" className="crm-link">Novo cliente</Link>
       </div>
 
       <CrmNav />

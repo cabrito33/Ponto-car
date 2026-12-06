@@ -115,7 +115,7 @@ export function RequestsListClient({
             {items.map((req) => (
               <li key={req.id} className="admin-row crm-row-between">
                 <div className="crm-list-main">
-                  <strong>{req.submitted_name || 'Pedido triado'}</strong>
+                  <strong><Link prefetch={false} className="crm-link" href={'/admin/crm/pedidos/' + req.id}>{req.submitted_name || 'Pedido triado'}</Link></strong>
                   <span className="admin-muted">
                     {REQUEST_KIND_LABELS[req.kind] ?? req.kind} · {ORIGIN_LABELS[req.origin] ?? req.origin}
                     {req.vehicle_label ? ` · ${req.vehicle_label}` : ''}

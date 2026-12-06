@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useCrmList } from '@/lib/crm/use-list';
 import { formatLisbonDate } from '@/lib/crm/labels';
 
@@ -76,7 +77,7 @@ export function ContactsListClient({
             {items.map((c) => (
               <li key={c.id} className="admin-row crm-row-between">
                 <div className="crm-list-main">
-                  <strong>{c.name}</strong>
+                  <strong><Link prefetch={false} className="crm-link" href={'/admin/crm/contactos/' + c.id}>{c.name}</Link></strong>
                   <span className="admin-muted">
                     {c.crm_contact_points.length > 0
                       ? c.crm_contact_points.map((p) => `${p.kind === 'email' ? 'Email' : 'Telefone'}: ${p.normalized_value}`).join(' · ')

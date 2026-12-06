@@ -122,7 +122,7 @@ export function OpportunitiesListClient({
               return (
                 <li key={opp.id} className="admin-row crm-row-between">
                   <div className="crm-list-main">
-                    <strong>{contactName}</strong>
+                    <strong><Link prefetch={false} className="crm-link" href={'/admin/crm/oportunidades/' + opp.id}>{contactName}</Link></strong>
                     <span className="admin-muted">
                       {opp.vehicle_label || 'Sem viatura associada'} · {ORIGIN_LABELS[opp.origin] ?? opp.origin}
                     </span>

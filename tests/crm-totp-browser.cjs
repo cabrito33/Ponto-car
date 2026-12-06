@@ -77,6 +77,13 @@ module.exports = async function crmTotpBrowser({ site, api, key, visitor, authAd
     await login();
     const initial = await browserSession(context);
     assert.equal(initial.claims.aal,'aal1');
+    const deniedWrite = await context.request.post(site + '/admin/crm/api/operacoes', {
+      headers: { origin: site }, data: { action: 'reject_request', request: randomUUID(), confirmed: true },
+    });
+    assert.equal(deniedWrite.status(), 403);
+    assert.match(deniedWrite.headers()['cache-control'], /no-store/);
+    await page.goto(site + '/admin/crm/contactos/novo');
+    assert.equal(new URL(page.url()).pathname, '/admin/crm/mfa');
     assert.deepEqual(ok(await apiFor(initial.token).from('crm_contacts').select('id')),[]);
     assert.equal((await apiFor(initial.token).rpc('crm_find_contacts',{ p_email:'mfa-crm@example.invalid',p_phone:null })).error?.code,'42501');
     await page.goto(site + '/admin/viaturas');
@@ -159,6 +166,10 @@ module.exports = async function crmTotpBrowser({ site, api, key, visitor, authAd
     assert.equal(challenged.claims.aal,'aal2');
     assert.notEqual(challenged.claims.session_id,elevated.claims.session_id);
     await require('./crm-dashboard-browser.cjs')(page, site, apiFor(challenged.token), sql, user.id);
+    phase = 'gestão de clientes, oportunidades e triagem';
+    await require('./crm-management-browser.cjs')({
+      page, site, sql, staffId: user.id, make, key, authAdmin, ok, codeAt, avoidClockEdge,
+    });
     const auth = make(key);
     const { user: authenticated } = ok(await auth.auth.getUser(challenged.token));
     phase = 'remoção e possível substituição do fator';
