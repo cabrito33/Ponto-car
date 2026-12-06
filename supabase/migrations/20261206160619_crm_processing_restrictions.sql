@@ -131,7 +131,7 @@ $$;
 
 -- The private view shares eligibility between paging and write-time checks.
 create view private.crm_eligible_staff with (security_invoker = true) as
-select p.id,p.name
+select p.id,case when p.name ~ '[^[:space:]@]+@[^[:space:]@]+' then 'Administrador' else p.name end as name
 from public.staff_profiles p join auth.users u on u.id = p.id
 where p.active and p.role = 'admin' and u.deleted_at is null and not u.is_anonymous
   and (u.banned_until is null or u.banned_until <= clock_timestamp())
@@ -275,8 +275,6 @@ begin
   end if;
   if request.status = 'accepted' then
     select * into strict opportunity from public.crm_opportunities o where o.id = request.opportunity_id;
-    perform private.crm_require_contact_available(opportunity.contact_id);
-    perform private.crm_require_opportunity_available(opportunity.id);
     select * into intent from private.crm_acceptance_intents i where i.request_id = request.id;
     if not found or intent.contact_selected <> (p_contact_id is not null)
        or intent.opportunity_selected <> (p_opportunity_id is not null) or intent.allow_shared <> accept_shared
@@ -306,6 +304,7 @@ begin
       raise check_violation using message = 'CRM request and contact do not share a channel';
     end if;
   end if;
+  perform private.crm_require_assignee(actor);
   if target is null then
     insert into public.crm_opportunities (contact_id,origin,vehicle_id,vehicle_label,owner_id)
       values (contact,request.origin,request.vehicle_id,request.vehicle_label,actor) returning id into target;
@@ -316,7 +315,6 @@ begin
        or (request.vehicle_id is not null and opportunity.vehicle_id is distinct from request.vehicle_id) then
       raise check_violation using message = 'CRM request and opportunity are incompatible';
     end if;
-    perform private.crm_require_opportunity_available(target);
   end if;
   insert into private.crm_acceptance_intents (request_id,contact_selected,opportunity_selected,allow_shared)
     values (request.id,p_contact_id is not null,p_opportunity_id is not null,accept_shared);
@@ -497,6 +495,10 @@ begin
 end
 $$;
 
+-- The original migration grants SET ROLE without inheritance. Replace the
+-- routine as its existing restricted owner and restore the schema ACL.
+grant create on schema crm_intake to crm_intake_owner;
+set local role crm_intake_owner;
 create or replace function crm_intake.submit(
   p_request jsonb, p_key bytea, p_payload bytea, p_network bytea, p_email bytea, p_phone bytea
 ) returns table(outcome text, retry_after integer)
@@ -658,3 +660,5 @@ exception
     return query select 'unavailable'::text, null::integer;
 end
 $$;
+reset role;
+revoke create on schema crm_intake from crm_intake_owner;
