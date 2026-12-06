@@ -31,10 +31,11 @@ module.exports = async function crmPipelineBrowser({
 
   async function expectContactRequired() {
     const response = page.waitForResponse(reply =>
-      new URL(reply.url()).pathname === '/admin/crm/api/operacoes' && reply.request().method() === 'POST');
+      new URL(reply.url()).pathname === '/admin/crm/api/operacoes' &&
+      reply.request().postDataJSON()?.action === 'transition_opportunity');
     await click('Avançar etapa');
-    assert.equal((await (await response).json()).code, 'effective_contact_required');
-    await page.getByText(/interação de contacto efetivo/).waitFor();
+    assert.equal((await response).status(), 400);
+    await page.getByRole('alert').filter({ hasText: /interação de contacto efetivo/ }).waitFor();
   }
 
   async function fit(view) {
@@ -76,10 +77,12 @@ module.exports = async function crmPipelineBrowser({
 
     // 3. Attempted interaction (Sem resposta) does not unlock contacted
     const interactionSection = page.getByRole('region', { name: 'Interações' });
+    const savedInteraction = (text) => interactionSection.getByRole('listitem')
+      .getByText(text, { exact: true }).waitFor();
     await interactionSection.getByLabel('Resultado do contacto').selectOption('attempted');
     await interactionSection.getByLabel('Resumo (opcional)').fill('Não atendeu a chamada.');
     await interactionSection.getByRole('button', { name: 'Registar interação' }).click();
-    await interactionSection.getByText('Não atendeu a chamada.').waitFor();
+    await savedInteraction('Não atendeu a chamada.');
 
     await expectContactRequired();
 
@@ -102,7 +105,7 @@ module.exports = async function crmPipelineBrowser({
     const replay = page.waitForRequest((req) => req.url().endsWith('/api/operacoes'));
     await interactionSection.getByRole('button', { name: 'Repetir o pedido' }).click();
     assert.deepEqual((await replay).postDataJSON(), originalBody);
-    await interactionSection.getByText('Cliente confirmou interesse.').waitFor();
+    await savedInteraction('Cliente confirmou interesse.');
     assert.equal(
       sql("select count(*) from public.crm_interactions where opportunity_id='" + oppId + "'"),
       '2',
@@ -196,7 +199,7 @@ module.exports = async function crmPipelineBrowser({
     await interactionSection.getByLabel('Tipo de interação').selectOption('note');
     await interactionSection.getByLabel('Conteúdo da nota').fill('Nota pós-fecho.');
     await interactionSection.getByRole('button', { name: 'Registar interação' }).click();
-    await interactionSection.getByText('Nota pós-fecho.').waitFor();
+    await savedInteraction('Nota pós-fecho.');
 
     // Lost transition on second opportunity
     await page.goto(base + '/oportunidades/' + lostOppId);
