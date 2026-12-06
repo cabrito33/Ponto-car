@@ -16,7 +16,7 @@ export function ContactForm({ saved, vehicles = [] }: { saved?: SavedContact; ve
   const [allowShared, setAllowShared] = useState(false);
   const [expected, setExpected] = useState(saved?.revision ?? 0);
   const [conflict, setConflict] = useState(false);
-  const disabled = operation.busy || !!operation.pending;
+  const disabled = operation.disabled;
   const needsShared = !!checked?.length || operation.error === 'shared';
 
   function changeChannel(set: (value: string) => void, value: string) {

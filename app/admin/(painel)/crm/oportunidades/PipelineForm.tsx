@@ -35,7 +35,7 @@ export function PipelineForm({
   const [confirmWon, setConfirmWon] = useState(false);
   const [expected, setExpected] = useState(revision);
   const [conflict, setConflict] = useState(false);
-  const disabled = operation.busy || !!operation.pending;
+  const disabled = operation.disabled;
 
   if (allowed.length === 0) {
     return (

@@ -70,7 +70,7 @@ export function InteractionsSection({
   const [expected, setExpected] = useState(revision);
   const [conflict, setConflict] = useState(false);
 
-  const disabled = operation.busy || !!operation.pending;
+  const disabled = operation.disabled;
   const isNote = kind === 'note';
 
   function resetOperationKey() {

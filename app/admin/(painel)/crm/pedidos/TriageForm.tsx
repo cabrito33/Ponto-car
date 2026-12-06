@@ -18,7 +18,7 @@ export function TriageForm({ request, candidates, opportunities, canAccept }: {
   const [allowShared, setAllowShared] = useState(false);
   const [decision, setDecision] = useState<'accept' | 'reject'>('accept');
   const [confirmed, setConfirmed] = useState(false);
-  const disabled = operation.busy || !!operation.pending;
+  const disabled = operation.disabled;
   const needsShared = !contact && (candidates.length > 0 || operation.error === 'shared');
 
   function submit(event: FormEvent<HTMLFormElement>) {

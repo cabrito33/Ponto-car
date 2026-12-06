@@ -47,7 +47,7 @@ export function TasksSection({
   const [expected, setExpected] = useState(revision);
   const [conflict, setConflict] = useState(false);
 
-  const disabled = operation.busy || !!operation.pending;
+  const disabled = operation.disabled;
   const returnPath = '/admin/crm/oportunidades/' + encodeURIComponent(opportunityId);
 
   const overdue = tasks.filter(

@@ -1,10 +1,13 @@
 'use client';
 
-import { createContext, useContext, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
 const Denied = createContext<() => void>(() => {});
+const subscribeToHydration = () => () => {};
+const clientSnapshot = () => true;
+const serverSnapshot = () => false;
 export type CommandBody = Record<string, string | number | boolean | null>;
 type OnSuccess = (data: unknown) => true | void;
 
@@ -41,6 +44,7 @@ export function CrmPrivacy({ children }: { children: ReactNode }) {
 
 export function useCrmOperation() {
   const deny = useContext(Denied);
+  const ready = useSyncExternalStore(subscribeToHydration, clientSnapshot, serverSnapshot);
   const lock = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -87,7 +91,7 @@ export function useCrmOperation() {
     }
   }
 
-  return { busy, error, pending, send, clearError: () => setError(''), retry: () => {
+  return { busy, disabled: !ready || busy || pending !== null, error, pending, send, clearError: () => setError(''), retry: () => {
     if (pending && retryHandler) void send(pending, retryHandler.success, retryHandler.failure);
   } };
 }

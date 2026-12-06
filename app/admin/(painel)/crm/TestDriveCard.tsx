@@ -53,7 +53,7 @@ export function TestDriveCard({
   const [expected, setExpected] = useState(item.revision);
   const [conflict, setConflict] = useState(false);
 
-  const disabled = operation.busy || !!operation.pending;
+  const disabled = operation.disabled;
   const isClosed = item.status === 'completed' || item.status === 'cancelled';
   const canSchedule =
     !isClosed &&

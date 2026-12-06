@@ -59,7 +59,7 @@ export function TaskCard({
   const [expected, setExpected] = useState(task.revision);
   const [conflict, setConflict] = useState(false);
 
-  const disabled = operation.busy || !!operation.pending;
+  const disabled = operation.disabled;
   const canMutate = task.status === 'open' && opportunityOpen;
 
   function submitEdit(event: FormEvent<HTMLFormElement>) {

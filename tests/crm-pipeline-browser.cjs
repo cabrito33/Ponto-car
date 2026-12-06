@@ -26,6 +26,16 @@ module.exports = async function crmPipelineBrowser({
 
   const click = (name) => page.getByRole('button', { name, exact: true }).click();
   const heading = (name) => page.getByRole('heading', { name, exact: true }).waitFor();
+  const savedStage = (name) => page.getByRole('region', { name: 'Dados guardados' })
+    .getByText(name, { exact: true }).waitFor();
+
+  async function expectContactRequired() {
+    const response = page.waitForResponse(reply =>
+      new URL(reply.url()).pathname === '/admin/crm/api/operacoes' && reply.request().method() === 'POST');
+    await click('Avançar etapa');
+    assert.equal((await (await response).json()).code, 'effective_contact_required');
+    await page.getByText(/interação de contacto efetivo/).waitFor();
+  }
 
   async function fit(view) {
     for (const width of [320, 390, 768, 1440]) {
@@ -62,8 +72,7 @@ module.exports = async function crmPipelineBrowser({
     await fit('Ficha da oportunidade (pipeline)');
 
     // 2. Refused transition new -> contacted without effective contact
-    await click('Avançar etapa');
-    await page.getByText(/interação de contacto efetivo/).waitFor();
+    await expectContactRequired();
 
     // 3. Attempted interaction (Sem resposta) does not unlock contacted
     const interactionSection = page.getByRole('region', { name: 'Interações' });
@@ -72,8 +81,7 @@ module.exports = async function crmPipelineBrowser({
     await interactionSection.getByRole('button', { name: 'Registar interação' }).click();
     await interactionSection.getByText('Não atendeu a chamada.').waitFor();
 
-    await click('Avançar etapa');
-    await page.getByText(/interação de contacto efetivo/).waitFor();
+    await expectContactRequired();
 
     // 4. Effective interaction with network failure & retry preserves exact operation UUID and occurredAt
     await interactionSection.getByLabel('Resultado do contacto').selectOption('reached');
@@ -102,13 +110,16 @@ module.exports = async function crmPipelineBrowser({
 
     // 5. Transition new -> contacted -> proposal -> negotiating -> proposal
     await click('Avançar etapa');
-    await page.getByText('Contactado', { exact: true }).first().waitFor();
+    await savedStage('Contactado');
     await page.getByLabel('Próxima etapa').selectOption('proposal');
     await click('Avançar etapa');
+    await savedStage('Proposta apresentada');
     await page.getByLabel('Próxima etapa').selectOption('negotiating');
     await click('Avançar etapa');
+    await savedStage('Em negociação');
     await page.getByLabel('Próxima etapa').selectOption('proposal');
     await click('Avançar etapa');
+    await savedStage('Proposta apresentada');
 
     // 6. Tasks: create, edit, complete, cancel, plus open task auto-cancelled on close
     const tasksSection = page.getByRole('region', { name: 'Tarefas' });

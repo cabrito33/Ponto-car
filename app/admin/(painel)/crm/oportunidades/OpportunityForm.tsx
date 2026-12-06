@@ -14,7 +14,7 @@ export function OpportunityForm({ contact, saved, vehicles }: {
   const [expected, setExpected] = useState(saved?.revision ?? 0);
   const [conflict, setConflict] = useState(false);
   const [allowEquivalent, setAllowEquivalent] = useState(false);
-  const disabled = operation.busy || !!operation.pending;
+  const disabled = operation.disabled;
   const needsConfirmation = operation.error === 'equivalent';
 
   function submit(event: FormEvent<HTMLFormElement>) {
