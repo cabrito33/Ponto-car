@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { AlertCircle, CheckCircle2, Loader2, Mail, MessageCircle, Phone, Send } from 'lucide-react';
 import { siteConfig } from '@/config/site-config';
@@ -50,6 +50,10 @@ function createInitialValues(kind: PublicIntakeKind, vehicleId = ''): IntakeForm
   };
 }
 
+const subscribeToHydration = () => () => {};
+const clientSnapshot = () => true;
+const serverSnapshot = () => false;
+
 const INPUT_BASE =
   'w-full px-3.5 py-2.5 border rounded-xl font-semibold text-text bg-bg-3 outline-none transition-colors placeholder:text-text-muted/50 focus:border-brand focus:ring-1 focus:ring-brand';
 
@@ -62,6 +66,8 @@ export function PublicIntakeForm({
   onSuccess,
 }: PublicIntakeFormProps) {
   const uid = useId();
+  const ready = useSyncExternalStore(subscribeToHydration, clientSnapshot, serverSnapshot);
+  const [uncertain, setUncertain] = useState(false);
   const [values, setValues] = useState<IntakeFormValues>(() => createInitialValues(kind, vehicleId));
   const [touched, setTouched] = useState<Partial<Record<IntakeFieldName, boolean>>>({});
   const [submittedAttempt, setSubmittedAttempt] = useState(false);
@@ -182,11 +188,11 @@ export function PublicIntakeForm({
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (inFlightRef.current || retryCountdown > 0) return;
+    if (!ready || inFlightRef.current || retryCountdown > 0) return;
 
     setSubmittedAttempt(true);
-    const validation = runValidation(values, true);
-    if (!validation.ok) {
+    const validation = uncertain && pendingSubmissionRef.current ? null : runValidation(values, true);
+    if (validation && !validation.ok) {
       if (validation.formError) {
         setServerFeedback({ type: 'error', message: validation.formError, showAlternatives: false });
       }
@@ -200,11 +206,12 @@ export function PublicIntakeForm({
 
     try {
       let submission = pendingSubmissionRef.current;
-      if (!submission || submission.json !== validation.json) {
+      if (validation?.ok && (!submission || submission.json !== validation.json)) {
         submission = { key: crypto.randomUUID(), json: validation.json };
         pendingSubmissionRef.current = submission;
       }
 
+      if (!submission) throw new Error('Missing submission');
       const response = await fetch('/api/crm/pedidos', {
         method: 'POST',
         headers: {
@@ -212,6 +219,8 @@ export function PublicIntakeForm({
           'Idempotency-Key': submission.key,
         },
         body: submission.json,
+        cache: 'no-store',
+        signal: AbortSignal.timeout(15000),
       });
 
       const outcome = mapIntakeHttpResponse(
@@ -221,7 +230,10 @@ export function PublicIntakeForm({
       );
 
       if (outcome.ok) {
+        const reply: unknown = await response.json();
+        if (!reply || typeof reply !== 'object' || !('code' in reply) || reply.code !== 'received') throw new Error('Unconfirmed response');
         pendingSubmissionRef.current = null;
+        setUncertain(false);
         setValues(createInitialValues(kind, vehicleId));
         setTouched({});
         setSubmittedAttempt(false);
@@ -234,6 +246,7 @@ export function PublicIntakeForm({
         return;
       }
 
+      if (outcome.isAmbiguous || outcome.isConflict) setUncertain(true);
       if (outcome.retryAfterSeconds) {
         setRetryCountdown(outcome.retryAfterSeconds);
       }
@@ -244,6 +257,7 @@ export function PublicIntakeForm({
       });
       window.requestAnimationFrame(() => feedbackRef.current?.focus());
     } catch {
+      setUncertain(true);
       setServerFeedback({
         type: 'error',
         message:
@@ -280,7 +294,7 @@ export function PublicIntakeForm({
         <div className="flex items-start gap-3">
           <CheckCircle2 className="w-5 h-5 text-emerald-400 flex-shrink-0 mt-0.5" />
           <div className="space-y-1.5">
-            <p className="font-display font-bold text-text text-base">Pedido registado</p>
+            <p className="font-display font-bold text-text text-base">Envio processado</p>
             <p className="text-text-muted text-xs leading-relaxed">{serverFeedback.message}</p>
           </div>
         </div>
@@ -307,10 +321,12 @@ export function PublicIntakeForm({
   return (
     <form
       ref={formRef}
+      method="post"
       noValidate
       onSubmit={handleSubmit}
       className="space-y-4 text-xs font-semibold relative"
     >
+      <fieldset disabled={!ready || isSubmitting || uncertain} className="space-y-4 min-w-0 border-0 p-0 m-0">
       {/* Armadilha antispam fora da sequência de teclado e da árvore de acessibilidade */}
       <div aria-hidden="true" className="absolute -left-[9999px] w-px h-px overflow-hidden">
         <label htmlFor={`${uid}-website`}>Website</label>
@@ -766,6 +782,11 @@ export function PublicIntakeForm({
         .
       </p>
 
+      </fieldset>
+
+      {uncertain && (
+        <p role="status" className="text-xs text-text-muted">O resultado do envio pode ser incerto. Repita o mesmo pedido ou contacte o stand para confirmar o estado. Não altere os dados até resolver este envio.</p>
+      )}
       {serverFeedback?.type === 'error' && (
         <div
           ref={feedbackRef}
@@ -810,7 +831,7 @@ export function PublicIntakeForm({
 
       <button
         type="submit"
-        disabled={isSubmitting || retryCountdown > 0}
+        disabled={!ready || isSubmitting || retryCountdown > 0}
         className="w-full sm:w-auto px-7 py-3.5 bg-brand hover:bg-brand-hot disabled:opacity-60 disabled:cursor-not-allowed text-white font-display font-bold text-xs uppercase tracking-wider rounded-xl transition-all shadow-brand-sm inline-flex items-center justify-center gap-2"
       >
         {isSubmitting ? (
@@ -823,7 +844,7 @@ export function PublicIntakeForm({
         ) : (
           <>
             <Send className="w-4 h-4" />
-            <span>{submitLabel ?? defaultSubmitLabel}</span>
+            <span>{uncertain ? 'Repetir o mesmo pedido' : (submitLabel ?? defaultSubmitLabel)}</span>
           </>
         )}
       </button>

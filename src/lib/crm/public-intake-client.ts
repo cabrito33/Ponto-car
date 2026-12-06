@@ -334,8 +334,8 @@ export function mapIntakeHttpResponse(
         status,
         message:
           kind === 'test_drive'
-            ? 'O seu pedido de test-drive foi recebido para análise. A preferência de horário indicada não constitui uma marcação confirmada.'
-            : 'O seu pedido foi recebido para análise pela nossa equipa. O registo não garante resposta imediata nem confirmação automática.',
+            ? 'O envio do pedido de test-drive foi processado. A preferência de horário indicada não constitui uma marcação confirmada.'
+            : 'O envio do pedido foi processado. Isto não garante seguimento nem resposta imediata.',
       };
     case 400:
       return {
@@ -360,7 +360,7 @@ export function mapIntakeHttpResponse(
         ok: false,
         status,
         isConflict: true,
-        message: 'Este pedido já foi submetido com outros dados. Altere os dados ou inicie um novo pedido.',
+        message: 'Não foi possível reconciliar a chave deste pedido. Contacte o stand para confirmar o estado do envio.',
       };
     case 413:
       return {
