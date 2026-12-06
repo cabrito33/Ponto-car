@@ -46,8 +46,8 @@ export function OpportunityForm({ contact, saved, vehicles }: {
           {!saved && <OriginField />}
           <VehicleField vehicles={vehicles} original={saved && { id: saved.vehicleId, label: saved.vehicleLabel }}
             onChange={() => { setAllowEquivalent(false); if (needsConfirmation) operation.clearError(); }} />
-          <label>Responsável
-            <select value={ownerMode} onChange={event => setOwnerMode(event.target.value)}>
+          <label><span id="crm-owner-label">Responsável</span>
+            <select aria-labelledby="crm-owner-label" value={ownerMode} onChange={event => setOwnerMode(event.target.value)}>
               {saved && <option value="keep">Manter responsável atual</option>}
               <option value="none">Sem responsável</option>
               <option value="self">Atribuir-me</option>

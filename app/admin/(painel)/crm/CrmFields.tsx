@@ -4,8 +4,8 @@ export type VehicleOption = { id: string; marca: string; modelo: string; ano: nu
 
 export function OriginField() {
   return (
-    <label>Origem
-      <select name="origin" defaultValue="phone">
+    <label><span id="crm-origin-label">Origem</span>
+      <select aria-labelledby="crm-origin-label" name="origin" defaultValue="phone">
         {ORIGINS.map(origin => <option key={origin} value={origin}>{ORIGIN_LABELS[origin]}</option>)}
       </select>
     </label>
@@ -16,8 +16,8 @@ export function VehicleField({ vehicles, original, onChange }: {
   vehicles: VehicleOption[]; original?: { id: string | null; label: string | null }; onChange?: () => void;
 }) {
   return (
-    <label>Viatura
-      <select name="vehicle" defaultValue={original?.id ?? ''} onChange={onChange}>
+    <label><span id="crm-vehicle-label">Viatura</span>
+      <select aria-labelledby="crm-vehicle-label" name="vehicle" defaultValue={original?.id ?? ''} onChange={onChange}>
         <option value="">Sem viatura</option>
         {original?.id && !vehicles.some(vehicle => vehicle.id === original.id) && (
           <option value={original.id}>{original.label ?? 'Viatura atual'}</option>

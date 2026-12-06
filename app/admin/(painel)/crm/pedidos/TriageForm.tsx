@@ -42,8 +42,8 @@ export function TriageForm({ request, candidates, opportunities, canAccept }: {
       <h2>Triar pedido</h2>
       <form className="crm-record-form" method="post" onSubmit={submit}>
         <fieldset disabled={disabled}>
-          <label>Decisão
-            <select value={decision} onChange={event => {
+          <label><span id="crm-decision-label">Decisão</span>
+            <select aria-labelledby="crm-decision-label" value={decision} onChange={event => {
               setDecision(event.target.value === 'reject' ? 'reject' : 'accept');
               setConfirmed(false);
               setAllowShared(false);
@@ -57,20 +57,20 @@ export function TriageForm({ request, candidates, opportunities, canAccept }: {
             <>
               {!canAccept ? <p role="status">A aceitação está indisponível. Verifique a associação à viatura e atualize a ficha.</p> : (
                 <>
-                  <label>Cliente
-                    <select value={contact} onChange={event => {
+                  <label><span id="crm-contact-label">Cliente</span>
+                    <select aria-labelledby="crm-contact-label" value={contact} onChange={event => {
                       setContact(event.target.value);
                       setOpportunity('');
                       setAllowShared(false);
                     }}>
                       <option value="">Criar cliente com os dados do pedido</option>
                       {candidates.map(candidate => <option value={candidate.contact_id} key={candidate.contact_id}>
-                        {candidate.name} · {matchingChannels(candidate)}
+                        {candidate.name} · {matchingChannels(candidate)} · {candidate.contact_id.slice(0, 8)}
                       </option>)}
                     </select>
                   </label>
-                  {contact && <label>Oportunidade
-                    <select value={opportunity} onChange={event => setOpportunity(event.target.value)}>
+                  {contact && <label><span id="crm-opportunity-label">Oportunidade</span>
+                    <select aria-labelledby="crm-opportunity-label" value={opportunity} onChange={event => setOpportunity(event.target.value)}>
                       <option value="">Criar oportunidade</option>
                       {opportunities.filter(item => item.contact_id === contact).map(item => (
                         <option value={item.id} key={item.id}>

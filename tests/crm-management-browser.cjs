@@ -116,7 +116,8 @@ module.exports = async function crmManagementBrowser({ page, site, sql, staffId,
     await heading('Ficha da oportunidade');
     const opportunity = new URL(page.url()).pathname.split('/').at(-1);
     assert.match(opportunity, /^[0-9a-f-]{36}$/);
-    const vehicleField = page.getByLabel('Viatura', { exact: true });
+    await heading('Editar oportunidade');
+    const vehicleField = page.getByRole('combobox', { name: 'Viatura', exact: true });
     await vehicleField.selectOption(fixtureVehicle);
     await page.getByLabel('Responsável', { exact: true }).selectOption('self');
     await click('Guardar oportunidade');
