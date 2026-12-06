@@ -217,6 +217,10 @@ begin
     return;
   end if;
 
+  -- Direct PostgreSQL clients may set custom JWT GUCs. Public intake never
+  -- supplies a staff identity to the existing audit triggers.
+  perform set_config('request.jwt.claim.sub', '', true);
+  perform set_config('request.jwt.claims', '', true);
   request_id := gen_random_uuid();
   insert into public.crm_requests (
     id, kind, origin, entry_point, vehicle_id, vehicle_label, submitted_name, submitted_email, submitted_phone, message

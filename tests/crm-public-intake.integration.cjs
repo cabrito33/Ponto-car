@@ -92,6 +92,10 @@ test('public CRM intake on disposable Supabase via verified TLS and Supavisor tr
       await assert.rejects(throughPool({
         host: '127.0.0.1', ssl: { ca, rejectUnauthorized: true, servername: 'different.example.invalid' },
       }, () => {}), { code: 'ERR_TLS_CERT_ALTNAME_INVALID' });
+      const staffId = randomUUID();
+      const submitEmail = 'intake-role-' + staffId + '@example.invalid';
+      await admin.query("insert into auth.users(id,email) values ($1,$2)", [staffId, 'staff-' + submitEmail]);
+      await admin.query("insert into public.staff_profiles(id,name,role,active) values ($1,'QA','admin',true)", [staffId]);
       await throughPool({}, async client => {
         assert.deepEqual((await client.query('select current_user, session_user')).rows[0],
           { current_user: login, session_user: login });
@@ -106,10 +110,25 @@ test('public CRM intake on disposable Supabase via verified TLS and Supavisor tr
           "select public.crm_transition_opportunity(null,1,'contacted',null,false)",
           'select public.inventory_totals()',
           'set role authenticated',
-          "select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true)",
-          "select set_config('request.jwt.claims','{}',true)",
         ]) await assert.rejects(client.query(statement), { code: '42501' }, statement);
+        await client.query('begin');
+        try {
+          await client.query("select set_config('request.jwt.claim.sub',$1,true), set_config('request.jwt.claims',$2,true)",
+            [staffId, JSON.stringify({ sub: staffId, role: 'authenticated', aal: 'aal2' })]);
+          const submitted = await client.query(
+            'select outcome from crm_intake.submit($1::jsonb,$2::bytea,$3::bytea,$4::bytea,$5::bytea,null)',
+            [JSON.stringify({ kind: 'general', name: 'QA', email: submitEmail }), ...Array.from({ length: 4 }, () => randomBytes(32))],
+          );
+          assert.equal(submitted.rows[0].outcome, 'received');
+          await client.query('commit');
+        } catch (error) {
+          await client.query('rollback');
+          throw error;
+        }
       });
+      assert.deepEqual((await admin.query(
+        'select e.actor_id from public.crm_events e join public.crm_requests r on r.id=e.request_id where r.submitted_email=$1',
+        [submitEmail])).rows, [{ actor_id: null }]);
     });
 
     function app(port) {
@@ -211,7 +230,7 @@ test('public CRM intake on disposable Supabase via verified TLS and Supavisor tr
       assert.equal((await post(excess)).status, 413);
       assert.equal((await post(excess, { stream: true })).status, 413);
       const good = JSON.stringify(input);
-      const exact = good.padEnd(8192);
+      const exact = good + ' '.repeat(8192 - Buffer.byteLength(good));
       assert.equal((await post(exact + ' ', { stream: true })).status, 413);
       const trap = await post({ ...input, website: 'bot.example.invalid' });
       assert.equal(trap.status, 202);
@@ -238,12 +257,17 @@ test('public CRM intake on disposable Supabase via verified TLS and Supavisor tr
       try {
         await admin.query("update public.vehicles set estado='Vendido' where id=$1", [vehicles[0]]);
         const pending = post(drive);
+        let sawLock = false;
         for (let attempt = 0; attempt < 25; attempt++) {
-          if (await count('pg_stat_activity', "usename='crm_public_intake' and wait_event_type='Lock'")) break;
+          if (await count('pg_stat_activity', "usename='crm_public_intake' and wait_event_type='Lock'")) {
+            sawLock = true;
+            break;
+          }
           await delay(30);
         }
         await admin.query('commit');
         assert.equal((await pending).status, 422);
+        assert.ok(sawLock, 'submission waited on the inventory update');
         assert.equal(await admitted(drive.email), 0);
       } finally { await admin.query('rollback'); }
     });
