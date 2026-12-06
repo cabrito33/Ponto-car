@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint app components src middleware.ts --max-warnings=0",
-    "test": "node --test tests/critical.test.cjs tests/photo-processing.test.cjs tests/photo-server.test.cjs",
+    "test": "node --test tests/critical.test.cjs tests/crm-pipeline.test.cjs tests/crm-public-intake.test.cjs tests/photo-processing.test.cjs tests/photo-server.test.cjs",
     "test:smoke": "node --test tests/smoke.test.cjs"
   },
   "dependencies": {
@@ -18,6 +18,7 @@
     "lucide-react": "0.511.0",
     "next": "15.5.29",
     "next-themes": "0.4.6",
+    "pg": "8.23.1",
     "postcss": "8.5.33",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -28,6 +29,7 @@
   "devDependencies": {
     "@eslint/eslintrc": "3.3.7",
     "@types/node": "20.14.2",
+    "@types/pg": "8.23.1",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "eslint": "9.39.5",

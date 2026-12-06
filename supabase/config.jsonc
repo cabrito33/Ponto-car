@@ -21,6 +21,9 @@
     "site_url": "http://127.0.0.1:3000",
     "enable_signup": false,
     "minimum_password_length": 12,
+    "mfa": {
+      "totp": { "enroll_enabled": true, "verify_enabled": true }
+    },
     "email": {
       "enabled": true
     },

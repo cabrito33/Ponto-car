@@ -10,6 +10,46 @@ require.extensions['.ts'] = (module, filename) => {
   });
   module._compile(result.outputText, filename);
 };
+// Queries run on the server in production. Stub Next's import marker in this Node test.
+const queryPath = require.resolve('../src/lib/crm/queries.ts');
+const queryModule = new module.constructor(queryPath, module);
+const requireFromQuery = require('node:module').createRequire(queryPath);
+queryModule.require = id => id === 'server-only' ? {} : requireFromQuery(id);
+require.extensions['.ts'](queryModule, queryPath);
+const { fetchCrmDashboard } = queryModule.exports;
+const { createClient } = require('@supabase/supabase-js');
+
+test('a falha parcial da agenda ou do pipeline preserva os resultados independentes', async () => {
+  const confirmed = { request_id: 'fixture', status: 'confirmed', scheduled_at: '2040-06-10T10:00:00Z' };
+  const fetch = async (path, { method }) => {
+    const url = new URL(path);
+    const status = url.searchParams.get('status');
+    if (status === 'eq.requested' || url.searchParams.get('stage') === 'eq.contacted') {
+      return new Response('{"message":"indisponível"}', { status: 400 });
+    }
+    if (status === 'eq.confirmed') {
+      assert.match(url.searchParams.get('scheduled_at'), /^gte\./);
+      return Response.json([confirmed], { headers: { 'Content-Range': '0-0/1' } });
+    }
+    if (method === 'HEAD') return new Response(null, { headers: { 'Content-Range': '*/2' } });
+    return Response.json([]);
+  };
+  const client = createClient('http://127.0.0.1:54321', 'fixture', {
+    global: { fetch },
+    auth: { persistSession: false },
+  });
+  const data = await fetchCrmDashboard(client);
+  assert.equal(data.error, true);
+  assert.equal(data.requestedTestDrivesError, true);
+  assert.deepEqual(data.requestedTestDrives, []);
+  assert.equal(data.upcomingConfirmedTestDrivesError, false);
+  assert.deepEqual(data.upcomingConfirmedTestDrives, [confirmed]);
+  assert.equal(data.counts.upcomingTestDrives, 1);
+  assert.equal(data.counts.openOpportunities, null);
+  assert.equal(data.counts.pendingRequests, 2);
+  assert.equal(data.pipeline.new, 2);
+});
+
 const { demoCars } = require('../src/lib/catalog/demo.ts');
 const { getCars, getSimilarCars, matchesModel, calculateMonthlyPayment } = require('../src/lib/data.ts');
 const { toggleSelection } = require('../src/lib/selection.ts');

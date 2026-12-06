@@ -3,10 +3,26 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 async function checkLayout(page) {
-  const { viewport, documentWidth } = await page.evaluate(() => ({
-    viewport: innerWidth, documentWidth: document.documentElement.scrollWidth,
-  }));
-  assert.ok(documentWidth <= viewport, `Largura do documento ${documentWidth} em viewport ${viewport}`);
+  const { viewport, documentWidth, overflowing } = await page.evaluate(() => {
+    const viewport = innerWidth;
+    const documentWidth = document.documentElement.scrollWidth;
+    const range = document.createRange();
+    const overflowing = documentWidth > viewport ? [...document.querySelectorAll('body *')]
+      .map(element => {
+        let right = element.getBoundingClientRect().right;
+        for (const node of element.childNodes) {
+          if (node.nodeType !== Node.TEXT_NODE || !node.textContent.trim()) continue;
+          range.selectNodeContents(node);
+          right = Math.max(right, ...Array.from(range.getClientRects(), rect => rect.right));
+        }
+        return { element, right: Math.round(right + scrollX) };
+      })
+      .filter(({ right }) => right > viewport)
+      .sort((a,b) => b.right-a.right).slice(0,8)
+      .map(({ element, right }) => `${element.tagName}.${element.getAttribute('class') ?? ''} @${right}`) : [];
+    return { viewport, documentWidth, overflowing };
+  });
+  assert.ok(documentWidth <= viewport, `Largura do documento ${documentWidth} em viewport ${viewport}. ${overflowing.join(', ')}`);
 }
 
 async function swipe(locator, dx, dy) {

@@ -4,6 +4,7 @@ import { supabaseConfig } from './src/lib/supabase/config';
 
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });
+  const path = request.nextUrl.pathname;
   if (process.env.CATALOG_MODE === 'supabase') {
     try {
       const { url, key } = supabaseConfig();
@@ -22,6 +23,10 @@ export async function middleware(request: NextRequest) {
     }
   }
   response.headers.set('Cache-Control', 'private, no-store');
+  if (path === '/admin/crm' || path.startsWith('/admin/crm/')) {
+    // Keep Origin on the same-origin browser form used to sign out.
+    response.headers.set('Referrer-Policy', 'same-origin');
+  }
   return response;
 }
 
