@@ -134,7 +134,7 @@ export function TestDriveCard({
   }
 
   return (
-    <li className="admin-row crm-task-card">
+    <li className="admin-row crm-task-card" data-request-id={item.request_id}>
       <div className="crm-row-between">
         <div className="crm-list-main">
           <strong>{item.client_name}</strong>

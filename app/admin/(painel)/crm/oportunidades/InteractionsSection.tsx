@@ -56,7 +56,12 @@ export function InteractionsSection({
   const [occurredAtLocal, setOccurredAtLocal] = useState(
     () => utcToLisbonInput(initialOccurredAtLocal)?.value ?? '',
   );
-  const [offsetChoice, setOffsetChoice] = useState<LisbonOffset | ''>('');
+  const [offsetChoice, setOffsetChoice] = useState<LisbonOffset | ''>(
+    () => utcToLisbonInput(initialOccurredAtLocal)?.offset ?? '',
+  );
+  // Preserve the server's precise initial instant until the user edits the field.
+  const [initialInstant] = useState(initialOccurredAtLocal);
+  const [dateEdited, setDateEdited] = useState(false);
   const [ambiguousOptions, setAmbiguousOptions] = useState<
     Array<{ offset: LisbonOffset; label: string; iso: string }>
   >([]);
@@ -79,7 +84,9 @@ export function InteractionsSection({
     if (disabled || conflict) return;
     setLocalError('');
 
-    const resolved = resolveLisbonFieldValue(occurredAtLocal, offsetChoice);
+    const resolved = dateEdited
+      ? resolveLisbonFieldValue(occurredAtLocal, offsetChoice)
+      : { ok: true as const, iso: initialInstant };
     if (!resolved.ok) {
       setAmbiguousOptions(resolved.ambiguous ?? []);
       setLocalError(resolved.message);
@@ -185,6 +192,7 @@ export function InteractionsSection({
             value={occurredAtLocal}
             onChange={(next) => {
               setOccurredAtLocal(next);
+              setDateEdited(true);
               setAmbiguousOptions([]);
               setLocalError('');
               resetOperationKey();
@@ -192,6 +200,7 @@ export function InteractionsSection({
             offsetChoice={offsetChoice}
             onOffsetChange={(next) => {
               setOffsetChoice(next);
+              setDateEdited(true);
               setLocalError('');
               resetOperationKey();
             }}

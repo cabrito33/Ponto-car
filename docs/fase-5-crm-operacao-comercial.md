@@ -11,3 +11,5 @@ Em **Agenda** (`/admin/crm/agenda`) e nos test-drives ligados à ficha da oportu
 Todas as consultas e mutações exigem AAL2 no servidor, validação de origem (CSRF), respostas sem cache, preservação de UUID de operação e conteúdo nas repetições de rede, e reconciliação de revisões sem perder o rascunho.
 
 Os testes unitários cobrem a conversão `Europe/Lisbon` (incluindo mudança da hora) e as validações de comando/SQLSTATE. Os testes de navegador com Supabase descartável, TOTP real e dados fictícios cobrem transições permitidas e recusadas, fecho com cancelamento de tarefas, repetição de interações, criação/edição/resolução de tarefas, agenda de test-drives com sobreposição e indisponibilidade, conflitos de revisão, AAL1/revogação e responsividade a 320, 390, 768 e 1440 px.
+
+A data inicial de uma interação preserva o instante preciso fornecido pelo servidor até à edição manual do campo, evitando arredondamentos anteriores à criação da oportunidade. Os testes de agenda identificam cada pedido pelo UUID e aguardam a atualização da interface antes de verificar a base.

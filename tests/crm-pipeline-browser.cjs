@@ -207,25 +207,29 @@ module.exports = async function crmPipelineBrowser({
     await page.getByText(/Cada marcação ocupa 30 minutos/).waitFor();
 
     // Confirm first test-drive at 2040-07-15T15:00 Europe/Lisbon (summer UTC+1 -> 14:00Z)
-    await page.getByRole('button', { name: 'Confirmar horário' }).first().click();
-    await page.getByLabel(/Horário do test-drive/).fill('2040-07-15T15:00');
-    await page.getByRole('button', { name: 'Confirmar test-drive' }).click();
+    const firstDrive = page.locator('[data-request-id="' + tdReq1 + '"]');
+    const secondDrive = page.locator('[data-request-id="' + tdReq2 + '"]');
+    await firstDrive.getByRole('button', { name: 'Confirmar horário' }).click();
+    await firstDrive.getByLabel(/Horário do test-drive/).fill('2040-07-15T15:00');
+    await firstDrive.getByRole('button', { name: 'Confirmar test-drive' }).click();
+    await firstDrive.getByRole('button', { name: 'Reagendar' }).waitFor();
     assert.equal(
       sql("select scheduled_at at time zone 'UTC' from public.crm_test_drives where request_id='" + tdReq1 + "'"),
       '2040-07-15 14:00:00',
     );
 
     // Attempt overlapping confirmation on second test-drive (15:15 -> 23P01)
-    await page.getByRole('button', { name: 'Confirmar horário' }).first().click();
-    await page.getByLabel(/Horário do test-drive/).fill('2040-07-15T15:15');
-    await page.getByRole('button', { name: 'Confirmar test-drive' }).click();
-    await page.getByText(/sobrepõe-se a outro test-drive/).waitFor();
+    await secondDrive.getByRole('button', { name: 'Confirmar horário' }).click();
+    await secondDrive.getByLabel(/Horário do test-drive/).fill('2040-07-15T15:15');
+    await secondDrive.getByRole('button', { name: 'Confirmar test-drive' }).click();
+    await secondDrive.getByText(/sobrepõe-se a outro test-drive/).waitFor();
 
     // Test DST fall-back repeated hour (2040-10-28T01:30) disambiguation
-    await page.getByLabel(/Horário do test-drive/).fill('2040-10-28T01:30');
-    await page.getByRole('button', { name: 'Confirmar test-drive' }).click();
-    await page.getByLabel('Desambiguação de mudança da hora').selectOption('+00:00');
-    await page.getByRole('button', { name: 'Confirmar test-drive' }).click();
+    await secondDrive.getByLabel(/Horário do test-drive/).fill('2040-10-28T01:30');
+    await secondDrive.getByRole('button', { name: 'Confirmar test-drive' }).click();
+    await secondDrive.getByLabel('Desambiguação de mudança da hora').selectOption('+00:00');
+    await secondDrive.getByRole('button', { name: 'Confirmar test-drive' }).click();
+    await secondDrive.getByRole('button', { name: 'Reagendar' }).waitFor();
     assert.equal(
       sql("select scheduled_at at time zone 'UTC' from public.crm_test_drives where request_id='" + tdReq2 + "'"),
       '2040-10-28 01:30:00',
@@ -241,9 +245,10 @@ module.exports = async function crmPipelineBrowser({
     );
 
     // Cancel first test-drive explicitly
-    await page.getByRole('button', { name: 'Cancelar marcação' }).first().click();
-    await page.getByRole('checkbox', { name: /cancelamento desta marcação/ }).check();
-    await page.getByRole('button', { name: 'Confirmar cancelamento' }).click();
+    await firstDrive.getByRole('button', { name: 'Cancelar marcação' }).click();
+    await firstDrive.getByRole('checkbox', { name: /cancelamento desta marcação/ }).check();
+    await firstDrive.getByRole('button', { name: 'Confirmar cancelamento' }).click();
+    await firstDrive.getByText('Cancelado', { exact: true }).waitFor();
     assert.equal(
       sql("select status from public.crm_test_drives where request_id='" + tdReq1 + "'"),
       'cancelled',
