@@ -25,6 +25,7 @@ select is((select count(*)::integer from pg_proc p join pg_namespace n on n.oid 
     and p.oid <> 'crm_intake.submit(jsonb,bytea,bytea,bytea,bytea,bytea)'::regprocedure),
   0, 'submission is the only accessible application function');
 
+grant crm_public_intake to current_user with set true, inherit false;
 set local role crm_public_intake;
 select outcome as intake_result from crm_intake.submit(
   '{"kind":"general","name":"Pessoa Fictícia","email":"teste@example.invalid"}',

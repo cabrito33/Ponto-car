@@ -1,7 +1,9 @@
 -- Phase 5D.1. The login has no password until an operator provisions one.
 create role crm_public_intake login noinherit nosuperuser nocreatedb nocreaterole noreplication nobypassrls password null;
 create role crm_intake_owner nologin noinherit nosuperuser nocreatedb nocreaterole noreplication nobypassrls;
-grant crm_intake_owner to current_user with admin option;
+-- PostgreSQL already grants the role creator ADMIN. Only SET is needed for
+-- ALTER FUNCTION OWNER, and the migration role need not inherit privileges.
+grant crm_intake_owner to current_user with set true, inherit false;
 grant connect on database postgres to crm_public_intake;
 alter role crm_public_intake set search_path = '';
 alter role crm_public_intake set statement_timeout = '4s';
