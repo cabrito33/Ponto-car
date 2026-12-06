@@ -33,7 +33,7 @@ select outcome as intake_result from crm_intake.submit(
   decode(repeat('44',32),'hex'), null
 ) \gset
 reset role;
-select is(:'intake_result', 'received', 'dedicated login can make a real pending submission');
+select is(:'intake_result'::text, 'received'::text, 'dedicated login can make a real pending submission');
 select is((select count(*)::integer from public.crm_requests where submitted_email = 'teste@example.invalid'
   and status = 'pending' and entry_point = 'contact' and origin = 'site' and opportunity_id is null),
   1, 'request stored in the triage queue');
