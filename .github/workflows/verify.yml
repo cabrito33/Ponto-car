@@ -97,7 +97,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Start disposable Supabase with versioned migrations
-        run: npx --yes supabase@3.4.0 start -x realtime,imgproxy,mailpit,studio,edge-runtime,logflare,vector > /dev/null 2>&1
+        run: npx --yes supabase@3.4.0 start -x realtime,imgproxy,mailpit,studio,edge-runtime,logflare,vector > /dev/null
       - name: Security advisors
         run: npx --yes supabase@3.4.0 db advisors --type security --level warn --fail-on error
       - name: Generate database types

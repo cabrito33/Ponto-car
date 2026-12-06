@@ -75,7 +75,7 @@ returns boolean language plpgsql set search_path = '' as $$
 declare total integer;
 begin
   insert into private.crm_rate_windows as w (scope, key_hmac, window_start, hits, expires_at)
-  values (p_scope, p_key, p_start, 1, p_end)
+  values (p_scope, p_key, p_start, 1, p_end + interval '1 minute')
   on conflict (scope, key_hmac, window_start) do update set hits = w.hits + 1
     where w.hits <= p_max
   returning hits into total;
@@ -148,7 +148,7 @@ begin
   -- The global row guards admission across instances. Network rejections do not
   -- spend the global budget, and a full minute does not allocate new network keys.
   insert into private.crm_rate_windows (scope, key_hmac, window_start, hits, expires_at)
-  values ('global', global_key, minute_start, 0, minute_start + interval '1 minute') on conflict do nothing;
+  values ('global', global_key, minute_start, 0, minute_start + interval '2 minutes') on conflict do nothing;
   select w.hits into strict global_hits from private.crm_rate_windows w
   where w.scope = 'global' and w.key_hmac = global_key and w.window_start = minute_start for update;
   if global_hits >= 120 then
@@ -166,7 +166,8 @@ begin
   update private.crm_rate_windows w set hits = w.hits + 1
     where w.scope = 'global' and w.key_hmac = global_key and w.window_start = minute_start;
 
-  -- Keep technical state bounded. SKIP LOCKED avoids taking another submission's locks.
+  -- Expiry includes a grace minute for submissions already in flight across a window boundary.
+  -- SKIP LOCKED avoids taking another submission's locks.
   delete from private.crm_rate_windows where ctid in (
     select ctid from private.crm_rate_windows where expires_at <= stamp order by expires_at limit 32 for update skip locked
   );
