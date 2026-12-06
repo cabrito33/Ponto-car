@@ -408,9 +408,10 @@ test('public CRM intake on disposable Supabase via verified TLS and Supavisor tr
 
           // Full submission checks at 1440px
           const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'pt-PT' });
-          await context.route('**/api/crm/pedidos', route => route.continue({
+          const forwardedHeaders = route => ({
             headers: { ...route.request().headers(), 'x-vercel-forwarded-for': ip() },
-          }));
+          });
+          await context.route('**/api/crm/pedidos', route => route.continue(forwardedHeaders(route)));
           const page = await context.newPage();
           const requests = [];
           const errors = [];
@@ -453,7 +454,7 @@ test('public CRM intake on disposable Supabase via verified TLS and Supavisor tr
           let lostSubmission;
           await page.route('**/api/crm/pedidos', async route => {
             lostSubmission = { key: route.request().headers()['idempotency-key'], body: route.request().postData() };
-            const committed = await route.fetch({ headers: { ...route.request().headers(), 'x-vercel-forwarded-for': ip() } });
+            const committed = await route.fetch(forwardedHeaders(route));
             assert.equal(committed.status(), 202);
             await route.abort();
           }, { times: 1 });
@@ -524,7 +525,7 @@ test('public CRM intake on disposable Supabase via verified TLS and Supavisor tr
           await page.route('**/api/crm/pedidos', async route => {
             markDriveStarted();
             await drivePaused;
-            await route.fallback();
+            await route.continue(forwardedHeaders(route));
           }, { times: 1 });
           const driveSubmit = page.getByRole('button', { name: 'Pedir test-drive' });
           const driveResponse = submit(driveSubmit, 202);
