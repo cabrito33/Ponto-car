@@ -114,6 +114,40 @@ select is((select to_stage from public.crm_events where from_stage = 'new'), 'lo
 insert into private.crm_contact_holds (contact_id, case_ref, review_at)
 values ('30000000-0000-4000-8000-000000000001', 'case-fixture', now());
 select throws_ok('delete from public.crm_contacts', '23503', null, 'retenção excecional bloqueia eliminação do contacto');
+set local role authenticated;
+do $$ begin perform pg_temp.crm_claims(3, 'aal2'); end $$;
+select is((select count(*) from public.crm_contacts), 0::bigint, 'contacto restrito excluído pela Data API');
+select is((select count(*) from public.crm_contact_points), 0::bigint, 'canais restritos excluídos');
+select is((select count(*) from public.crm_opportunities), 0::bigint, 'oportunidade de contacto restrito excluída');
+select is((select count(*) from public.crm_tasks), 0::bigint, 'tarefas de contacto restrito excluídas');
+select is((select count(*) from public.crm_interactions), 0::bigint, 'interações de contacto restrito excluídas');
+select is((select count(*) from public.crm_events where entity <> 'request'), 0::bigint, 'eventos restritos excluídos');
+select is((select count(*) from public.crm_requests), 1::bigint, 'pedido independente permanece visível');
+select is((select count(*) from public.crm_eligible_assignees()), 2::bigint, 'seletor exclui inativos e identidades técnicas');
+select is((select count(*) from public.crm_eligible_assignees(p_limit => 1)), 1::bigint, 'seletor pagina');
+do $$ begin perform pg_temp.crm_claims(2, 'aal1'); end $$;
+select throws_ok('select * from public.crm_eligible_assignees()', '42501', null, 'seletor exige AAL2');
+do $$ begin perform pg_temp.crm_claims(5, 'aal2'); end $$;
+select throws_ok('select * from public.crm_eligible_assignees()', '42501', null, 'seletor recusa identidade técnica');
+reset role;
+
+insert into public.crm_requests (id,kind,origin,entry_point,submitted_name,submitted_email)
+values ('30000000-0000-4000-8000-000000000002','trade_in','site','Retoma fictícia','CONTACTO@example.test');
+insert into public.crm_trade_ins (request_id,make,model,year,mileage_km)
+values ('30000000-0000-4000-8000-000000000002','Marca QA','Modelo QA',2020,10);
+select ok(exists (select from private.crm_request_holds where request_id = '30000000-0000-4000-8000-000000000002'),
+  'pedido novo com canal exato fica sinalizado para revisão');
+update private.crm_contact_holds set restrict_processing = false;
+set local role authenticated;
+do $$ begin perform pg_temp.crm_claims(3, 'aal2'); end $$;
+select is((select count(*) from public.crm_contacts), 1::bigint, 'conservação simples permite consulta comercial');
+select is((select count(*) from public.crm_trade_ins), 0::bigint, 'quarentena mantém retoma fora da operação');
+select throws_ok($$select public.crm_reject_request('30000000-0000-4000-8000-000000000002')$$,
+  '55000', null, 'quarentena bloqueia resolução');
+reset role;
+delete from private.crm_request_holds where request_id = '30000000-0000-4000-8000-000000000002';
+delete from public.crm_requests where id = '30000000-0000-4000-8000-000000000002';
+delete from public.crm_events where request_id = '30000000-0000-4000-8000-000000000002';
 delete from private.crm_contact_holds;
 
 update auth.sessions set not_after = now() - interval '1 minute'
@@ -127,6 +161,7 @@ delete from auth.sessions where id = '20000000-0000-4000-8000-000000000003';
 set local role authenticated;
 do $$ begin perform pg_temp.crm_claims(3, 'aal2'); end $$;
 select is((select count(*) from public.crm_contacts), 0::bigint, 'sessão revogada invalida o token anterior para o CRM');
+select throws_ok('select * from public.crm_eligible_assignees()', '42501', null, 'seletor recusa sessão revogada');
 reset role;
 
 delete from public.crm_contacts where id = '30000000-0000-4000-8000-000000000001';

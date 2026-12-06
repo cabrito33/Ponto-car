@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
@@ -22,6 +22,7 @@ const messages: Record<string, string> = {
   equivalent: 'Já existe uma oportunidade aberta equivalente. Confirme se pretende criar outra.',
   hold: 'A operação está bloqueada por uma marcação de conservação de dados.',
   unavailable: 'O registo já não está disponível para esta operação.',
+  assignee_unavailable: 'O responsável escolhido já não está elegível. Escolha um administrador ativo.',
   operation_conflict: 'A chave desta operação já foi usada com outros dados. Confirme o estado da ficha antes de continuar.',
   revision: 'Outro utilizador alterou a ficha. Atualize os dados guardados e compare com o seu rascunho.',
   retry: 'Não foi possível confirmar o resultado. Repita o mesmo pedido para evitar duplicados.',
@@ -34,12 +35,17 @@ const messages: Record<string, string> = {
 
 export function CrmPrivacy({ children }: { children: ReactNode }) {
   const [denied, setDenied] = useState(false);
+  const deny = useCallback(() => setDenied(true), []);
   return denied ? (
     <section className="admin-card crm-section">
       <p role="alert">O acesso ao CRM foi recusado. Volte a autenticar-se para continuar.</p>
       <Link href="/admin/crm" prefetch={false} className="crm-link">Voltar ao CRM</Link>
     </section>
-  ) : <Denied.Provider value={() => setDenied(true)}>{children}</Denied.Provider>;
+  ) : <Denied.Provider value={deny}>{children}</Denied.Provider>;
+}
+
+export function useCrmDenial() {
+  return useContext(Denied);
 }
 
 export function useCrmOperation() {

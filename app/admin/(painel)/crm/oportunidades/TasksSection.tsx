@@ -12,6 +12,7 @@ import {
 } from '../CrmOperation';
 import { LisbonDateTimeField, resolveLisbonFieldValue } from '../LisbonDateTimeField';
 import { TaskCard, type TaskCardItem } from '../TaskCard';
+import { AssigneeSelect } from '../AssigneeSelect';
 
 export function TasksSection({
   opportunityId,
@@ -176,6 +177,7 @@ export function TasksSection({
                 value={assigneeMode}
                 onChange={(event) => {
                   setAssigneeMode(event.target.value);
+                  setOtherAssignee('');
                   resetOperationKey();
                 }}
               >
@@ -185,21 +187,10 @@ export function TasksSection({
             </label>
 
             {assigneeMode === 'other' && (
-              <label>
-                <span>UUID do administrador</span>
-                <input
-                  type="text"
-                  name="taskAssignee"
-                  maxLength={36}
-                  required
-                  autoComplete="off"
-                  value={otherAssignee}
-                  onChange={(event) => {
-                    setOtherAssignee(event.target.value);
-                    resetOperationKey();
-                  }}
-                />
-              </label>
+              <AssigneeSelect name="taskAssignee" value={otherAssignee} onChange={id => {
+                setOtherAssignee(id);
+                resetOperationKey();
+              }} />
             )}
 
             <button type="submit" className="crm-form-button" disabled={conflict}>

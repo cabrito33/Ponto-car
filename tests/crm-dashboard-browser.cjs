@@ -64,6 +64,26 @@ module.exports = async function crmDashboardBrowser(page, site, client, sql, sta
     await upcoming.getByText(/10\/06\/40/).first().waitFor();
     assert.equal(await upcoming.getByText(/10\/06\/20/).count(), 1); // only the overdue task
 
+    sql("insert into private.crm_contact_holds(contact_id,case_ref,review_at) values ('" + contact + "','QA',now())");
+    try {
+      await page.reload();
+      assert.equal(await kpi('Pedidos pendentes').locator('strong').innerText(), '0');
+      assert.equal(await kpi('Oportunidades abertas').locator('strong').innerText(), String(Number(open) - 1));
+      assert.equal(await kpi('Tarefas vencidas').locator('strong').innerText(), '0');
+      assert.equal(await kpi('Test-drives confirmados futuros').locator('strong').innerText(), '0');
+      const candidates = await client.rpc('crm_find_contacts', { p_email: email, p_phone: null });
+      assert.ifError(candidates.error);
+      assert.deepEqual(candidates.data, []);
+      for (const drive of [past, future, requested]) {
+        const detail = await client.from('crm_test_drives').select('request_id').eq('request_id', drive);
+        assert.ifError(detail.error);
+        assert.deepEqual(detail.data, []);
+      }
+    } finally {
+      sql("delete from private.crm_contact_holds where contact_id='" + contact + "'");
+    }
+    await page.reload();
+
     await kpi('Test-drives confirmados futuros').click();
     await page.getByRole('heading', { name: 'Agenda' }).waitFor();
     assert.match(page.url(), /status=confirmed&upcoming=1/);

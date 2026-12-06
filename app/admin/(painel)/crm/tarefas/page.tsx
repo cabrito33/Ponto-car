@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { requireCrm } from '@/lib/supabase/crm-auth';
 import { allowValue, fetchCrmTasks, parsePage } from '@/lib/crm/queries';
+import { assignedNames, assignmentLabel } from '@/lib/crm/records';
 import { TASK_STATUSES, TASK_STATUS_LABELS } from '@/lib/crm/labels';
 import { CrmNav } from '../CrmNav';
 import { CrmPrivacy } from '../CrmOperation';
@@ -20,6 +21,7 @@ export default async function CrmTasksPage({
   const overdue = sp.overdue === '1';
   const status = overdue ? 'open' : (allowValue(sp.status, TASK_STATUSES) ?? 'all');
   const data = await fetchCrmTasks(client, { status, overdue, page });
+  const names = await assignedNames(client, data.items.map(task => task.assignee_id));
   const nowMs = Date.now();
 
   return (
@@ -82,6 +84,7 @@ export default async function CrmTasksPage({
                       status: task.status,
                       resolved_at: task.resolved_at,
                       assignee_id: task.assignee_id,
+                      assignee_label: assignmentLabel(task.assignee_id, names, 'Por atribuir'),
                       revision: task.revision,
                       opportunity_id: task.opportunity_id,
                       opportunity_label: opp?.vehicle_label ?? null,

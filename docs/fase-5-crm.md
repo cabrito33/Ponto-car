@@ -112,6 +112,8 @@ Proposta de retenção para aprovação: contadores e recibos até 48 horas, tri
 
 Para direitos dos titulares, usar canal oficial, confirmar identidade de forma proporcional, localizar canais alternativos e pedidos pendentes, registar data/prazo e responsável, exportar apenas os dados pertinentes após revisão de terceiros, corrigir, restringir ou eliminar conforme aplicável. A restrição exclui o processo das leituras, indicadores e mutações comerciais normais, incluindo tarefas, deduplicação operacional e expurgo. O gestor acede por operação de privacidade auditada. Verificar o bloqueio também nas relações filhas e na triagem de novos pedidos com correspondência exata ao registo restrito, para encaminhar a exceção ao gestor sem expor o motivo. Tratar backups como de acesso limitado, com expiração e reaplicação de eliminações a partir de um registo de recuperação protegido com identificadores mínimos.
 
+A [Fase 5E.1](fase-5-crm-privacidade.md) documenta as políticas de isolamento, a triagem reservada e os critérios de atribuição de responsáveis.
+
 ## Decisões que exigem aprovação
 
 1. Adotar a entrada isolada com login dedicado e a equipa CRM com visibilidade partilhada. Nomear quem tria, quem gere acessos e quem cobre ausências.

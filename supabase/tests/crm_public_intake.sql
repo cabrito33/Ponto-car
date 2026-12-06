@@ -41,5 +41,23 @@ select is((select count(*)::integer from public.crm_events e join public.crm_req
   where r.submitted_email = 'teste@example.invalid' and e.actor_id is null and e.action = 'created'),
   1, 'existing audit records an intake without a staff actor');
 
+insert into public.crm_contacts(id,name)
+values ('30000000-0000-4000-8000-000000000033','Contacto fictício restrito');
+insert into public.crm_contact_points(contact_id,kind,normalized_value)
+values ('30000000-0000-4000-8000-000000000033','email','restrito@example.invalid');
+insert into private.crm_contact_holds(contact_id,case_ref,review_at)
+values ('30000000-0000-4000-8000-000000000033','QA',now());
+set local role crm_public_intake;
+select outcome as intake_restricted from crm_intake.submit(
+  '{"kind":"general","name":"Pessoa Fictícia","email":"RESTRITO@example.invalid"}',
+  decode(repeat('55',32),'hex'), decode(repeat('66',32),'hex'), decode(repeat('33',32),'hex'),
+  decode(repeat('77',32),'hex'), null
+) \gset
+reset role;
+select is(:'intake_restricted'::text, :'intake_result'::text, 'restricted match has the standard public response');
+select is((select count(*) from private.crm_request_holds h join public.crm_requests r on r.id = h.request_id
+  where r.submitted_email = 'RESTRITO@example.invalid' and h.restrict_processing),
+  1::bigint, 'restricted intake is held atomically');
+
 select * from finish();
 rollback;

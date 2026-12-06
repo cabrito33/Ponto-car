@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import { afterMutation, OperationStatus, RevisionStatus, useCrmOperation, type CommandBody } from '../CrmOperation';
 import { field, OriginField, VehicleField, type VehicleOption } from '../CrmFields';
+import { AssigneeSelect } from '../AssigneeSelect';
 
 type SavedOpportunity = { id: string; revision: number; vehicleId: string | null; vehicleLabel: string | null; ownerId: string | null };
 
@@ -54,7 +55,7 @@ export function OpportunityForm({ contact, saved, vehicles }: {
               <option value="other">Indicar outro administrador</option>
             </select>
           </label>
-          {ownerMode === 'other' && <label>UUID do administrador<input name="owner" required maxLength={36} autoComplete="off" /></label>}
+          {ownerMode === 'other' && <AssigneeSelect name="owner" />}
           {needsConfirmation && <label className="crm-confirm">
             <input type="checkbox" checked={allowEquivalent} onChange={event => setAllowEquivalent(event.target.checked)} />
             Confirmo a criação de outra oportunidade equivalente.

@@ -6,6 +6,7 @@ const { setTimeout: delay } = require('node:timers/promises');
 
 module.exports = async function assertCrmConcurrency({ container, sql }) {
   const actor = randomUUID();
+  const assignee = randomUUID();
   const session = randomUUID();
   const request = randomUUID();
   const vehicle = randomUUID();
@@ -84,6 +85,8 @@ module.exports = async function assertCrmConcurrency({ container, sql }) {
 
   sql("insert into auth.users(id,email) values ('" + actor + "','crm-race-" + actor + "@example.invalid');" +
       "insert into public.staff_profiles(id,name,role,active) values ('" + actor + "','Fixture CRM','admin',true);" +
+      "insert into auth.users(id,email) values ('" + assignee + "','crm-race-" + assignee + "@example.invalid');" +
+      "insert into public.staff_profiles(id,name,role,active) values ('" + assignee + "','Fixture Responsável','admin',true);" +
       "insert into auth.sessions(id,user_id,aal) values ('" + session + "','" + actor + "','aal2');" +
       "insert into auth.mfa_factors(id,user_id,factor_type,status,created_at,updated_at) values ('" + session + "','" + actor + "','totp','verified',now(),now());" +
       "update auth.sessions set factor_id='" + session + "' where id='" + session + "';" +
@@ -138,6 +141,28 @@ module.exports = async function assertCrmConcurrency({ container, sql }) {
     assert.match(stale.stderr, /40001/);
     assert.equal(sql("select stage || ':' || revision from public.crm_opportunities where id='" + opportunity + "'"), 'contacted:3');
     assert.equal(sql("select count(*) from public.crm_events where opportunity_id='" + opportunity + "' and to_stage is not null"), '1');
+
+    const restrict = connection('restrict', "insert into private.crm_request_holds(request_id,case_ref,review_at) values ('" +
+      request + "','QA',now())", { administrator: false, hold: true });
+    await restrict.ready();
+    const restrictedReplay = connection('restricted-replay', record);
+    await waiting(restrictedReplay);
+    restrict.finish('commit');
+    assert.equal((await restrict.done).code, 0);
+    assert.match((await restrictedReplay.done).stderr, /55000/);
+    assert.match((await connection('restricted-triage', triage).done).stderr, /55000/);
+    sql("delete from private.crm_request_holds where request_id='" + request + "'");
+
+    const deactivate = connection('deactivate-assignee', "update public.staff_profiles set active=false where id='" +
+      assignee + "'", { administrator: false, hold: true });
+    await deactivate.ready();
+    const assign = connection('assign-inactive', "select public.crm_edit_opportunity('" + opportunity + "',3,'" +
+      assignee + "',null)");
+    await waiting(assign);
+    deactivate.finish('commit');
+    assert.equal((await deactivate.done).code, 0);
+    assert.match((await assign.done).stderr, /23514/);
+    assert.equal(sql("select owner_id from public.crm_opportunities where id='" + opportunity + "'"), actor);
 
     const createFirst = connection('create-first', create(sharedEmail), { hold: true });
     await createFirst.ready();
@@ -204,9 +229,10 @@ module.exports = async function assertCrmConcurrency({ container, sql }) {
   } finally {
     for (const command of commands) command.finish('rollback');
     await Promise.allSettled(commands.map(command => command.done));
-    sql("delete from public.crm_contacts where id in (select contact_id from public.crm_contact_points" +
+    sql("delete from private.crm_request_holds where request_id='" + request + "';" +
+      "delete from public.crm_contacts where id in (select contact_id from public.crm_contact_points" +
       " where normalized_value in ('" + requestEmail + "','" + sharedEmail + "','" + revokedEmail + "'));" +
       "delete from public.crm_requests where id='" + request + "'; delete from public.vehicles where id='" + vehicle +
-      "'; delete from public.vehicle_activity where vehicle_id='" + vehicle + "'; delete from auth.users where id='" + actor + "'");
+      "'; delete from public.vehicle_activity where vehicle_id='" + vehicle + "'; delete from auth.users where id in ('" + actor + "','" + assignee + "')");
   }
 };

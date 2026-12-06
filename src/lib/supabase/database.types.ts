@@ -403,6 +403,9 @@ isOneToOne: false
 "crm_edit_task":
 { Args: { "p_assignee_id": string,"p_due_at": string,"p_expected_revision": number,"p_task_id": string,"p_title": string }; Returns: number
                            },
+"crm_eligible_assignees":
+{ Args: { "p_after"?: string,"p_ids"?: string[],"p_limit"?: number }; Returns: { id: string; name: string }[]
+                           },
 "crm_find_contacts":
 { Args: { "p_email": string,"p_phone": string }; Returns: Json
                            },

@@ -121,9 +121,38 @@ module.exports = async function crmManagementBrowser({ page, site, sql, staffId,
     await vehicleField.selectOption(fixtureVehicle);
     await page.getByLabel('Responsável', { exact: true }).selectOption('self');
     await click('Guardar oportunidade');
-    await page.getByRole('region', { name: 'Dados guardados' }).getByText(staffId, { exact: true }).waitFor();
+    await page.getByRole('region', { name: 'Dados guardados' }).getByText('Fixture TOTP', { exact: true }).waitFor();
+    assert.equal(sql("select owner_id from public.crm_opportunities where id='" + opportunity + "'"), staffId);
     assert.equal(sql("select vehicle_id from public.crm_opportunities where id='" + opportunity + "'"), fixtureVehicle);
     await fit('Ficha da oportunidade');
+
+    await page.getByLabel('Responsável', { exact: true }).first().selectOption('other');
+    const assignee = page.getByLabel('Administrador elegível', { exact: true });
+    await assignee.selectOption({ label: 'QA Gestão' });
+    assert.equal(await assignee.locator('option[value="' + secondAdmin + '"]').count(), 1);
+    await click('Guardar oportunidade');
+    await page.getByRole('region', { name: 'Dados guardados' }).getByText('QA Gestão', { exact: true }).waitFor();
+    assert.equal(sql("select owner_id from public.crm_opportunities where id='" + opportunity + "'"), secondAdmin);
+    sql("update public.staff_profiles set active=false where id='" + secondAdmin + "'");
+    await page.reload();
+    await page.getByText('Responsável já não elegível', { exact: true }).waitFor();
+    await click('Guardar oportunidade');
+    await page.getByText(/O responsável escolhido já não está elegível/).waitFor();
+    sql("update public.staff_profiles set active=true where id='" + secondAdmin + "'");
+
+    const task = 'Tarefa com responsável QA';
+    const tasks = page.getByRole('region', { name: 'Tarefas', exact: true });
+    await tasks.getByLabel('Título da tarefa', { exact: true }).fill(task);
+    await tasks.getByLabel('Responsável', { exact: true }).selectOption('other');
+    await tasks.getByLabel('Administrador elegível', { exact: true }).selectOption({ label: 'QA Gestão' });
+    await click('Criar tarefa');
+    const card = tasks.getByRole('listitem').filter({ hasText: task });
+    await card.getByText(/Responsável: QA Gestão/).waitFor();
+    await card.getByRole('button', { name: 'Editar tarefa', exact: true }).click();
+    await card.getByLabel('Responsável', { exact: true }).selectOption('other');
+    await card.getByLabel('Administrador elegível', { exact: true }).selectOption({ label: 'Fixture TOTP' });
+    await card.getByRole('button', { name: 'Guardar tarefa', exact: true }).click();
+    await card.getByText(/Responsável: Fixture TOTP/).waitFor();
 
     const newRequestEmail = 'pedido-novo-' + marker + '@example.invalid';
     sql("insert into public.crm_requests(id,kind,origin,entry_point,submitted_name,submitted_email,message) values" +
@@ -160,6 +189,24 @@ module.exports = async function crmManagementBrowser({ page, site, sql, staffId,
     await click('Rejeitar pedido');
     await page.getByText('Rejeitado', { exact: true }).waitFor();
     assert.equal(sql("select count(*) from public.crm_trade_ins where request_id='" + reject + "'"), '0');
+
+    sql("insert into private.crm_request_holds (request_id,case_ref,review_at) values ('" + accept + "','QA',now())");
+    try {
+      assert.deepEqual(ok(await second.from('crm_requests').select('id').eq('id', accept)), []);
+      assert.deepEqual(ok(await second.from('crm_opportunities').select('id').eq('id', opportunity)), []);
+      assert.deepEqual(ok(await second.from('crm_interactions').select('id').eq('opportunity_id', opportunity)), []);
+      assert.deepEqual(ok(await second.from('crm_tasks').select('id').eq('opportunity_id', opportunity)), []);
+      assert.deepEqual(ok(await second.from('crm_events').select('id').eq('opportunity_id', opportunity)), []);
+      assert.equal((await second.rpc('crm_accept_request', {
+        p_request_id: accept, p_contact_id: contact, p_opportunity_id: opportunity, p_allow_shared: false,
+      })).error?.code, '55000');
+      await page.goto(request(accept));
+      assert.equal(await page.getByRole('heading', { name: 'Ficha do pedido', exact: true }).count(), 0);
+      await page.goto(base + '/oportunidades/' + opportunity);
+      assert.equal(await page.getByRole('heading', { name: 'Ficha da oportunidade', exact: true }).count(), 0);
+    } finally {
+      sql("delete from private.crm_request_holds where request_id='" + accept + "'");
+    }
 
     await page.goto(contactUrl);
     await heading('Ficha do cliente');

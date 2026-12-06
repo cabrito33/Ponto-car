@@ -16,6 +16,7 @@ import {
   type CommandBody,
 } from './CrmOperation';
 import { LisbonDateTimeField, resolveLisbonFieldValue } from './LisbonDateTimeField';
+import { AssigneeSelect } from './AssigneeSelect';
 
 export type TaskCardItem = {
   id: string;
@@ -25,6 +26,7 @@ export type TaskCardItem = {
   status: string;
   resolved_at: string | null;
   assignee_id: string | null;
+  assignee_label: string;
   revision: number;
   opportunity_id?: string;
   opportunity_label?: string | null;
@@ -139,7 +141,7 @@ export function TaskCard({
           <strong>{task.title}</strong>
           <span className="admin-muted">
             {TASK_KIND_LABELS[task.kind] ?? task.kind} · Responsável:{' '}
-            {task.assignee_id ?? 'Por atribuir'}
+            {task.assignee_label}
           </span>
           {showOpportunityLink && task.opportunity_id && (
             <Link
@@ -242,7 +244,10 @@ export function TaskCard({
               <select
                 name="assigneeMode"
                 value={assigneeMode}
-                onChange={(event) => setAssigneeMode(event.target.value)}
+                onChange={(event) => {
+                  setAssigneeMode(event.target.value);
+                  setOtherAssignee('');
+                }}
               >
                 {task.assignee_id && <option value="keep">Manter responsável atual</option>}
                 <option value="self">Atribuir-me</option>
@@ -251,18 +256,7 @@ export function TaskCard({
             </label>
 
             {assigneeMode === 'other' && (
-              <label>
-                <span>UUID do administrador</span>
-                <input
-                  type="text"
-                  name="assignee"
-                  maxLength={36}
-                  required
-                  autoComplete="off"
-                  value={otherAssignee}
-                  onChange={(event) => setOtherAssignee(event.target.value)}
-                />
-              </label>
+              <AssigneeSelect name="assignee" value={otherAssignee} onChange={setOtherAssignee} />
             )}
 
             <button type="submit" className="crm-form-button" disabled={conflict}>

@@ -2,6 +2,8 @@ import { NextRequest } from 'next/server';
 import { crmAccess } from '@/lib/supabase/crm-auth';
 import { jsonError, jsonOk, readJsonBody, verifySameOrigin } from '@/lib/photos/http';
 import { PhotoError, record } from '@/lib/photos/contracts';
+import { isCrmId } from '@/lib/crm/commands';
+import { eligibleAssigneePage } from '@/lib/crm/records';
 import {
   fetchCrmContacts,
   fetchCrmOpportunities,
@@ -24,6 +26,13 @@ export async function POST(request: NextRequest) {
     const page = parsePage(typeof body.page === 'number' ? String(body.page) : undefined);
 
     switch (scope) {
+      case 'assignees': {
+        const after = body.after;
+        if (after != null && (typeof after !== 'string' || !isCrmId(after))) {
+          throw new PhotoError('invalid_request');
+        }
+        return jsonOk({ data: await eligibleAssigneePage(access.client, after ?? undefined) });
+      }
       case 'contacts':
         return jsonOk(await fetchCrmContacts(access.client, { page, search }));
       case 'requests':

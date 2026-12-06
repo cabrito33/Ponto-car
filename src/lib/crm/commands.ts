@@ -122,6 +122,7 @@ function unwrap<T>(result: { data: T; error: PostgrestError | null; status: numb
       const codes: Record<string, string> = {
         'CRM effective contact interaction required': 'effective_contact_required',
         'CRM test-drive requires a future time': 'future_time_required',
+        'CRM assignee must be an active administrator': 'assignee_unavailable',
       };
       throw new CrmCommandError(codes[error.message] ?? 'invalid', 400);
     }

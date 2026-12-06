@@ -4,6 +4,8 @@ import { requireCrm } from '@/lib/supabase/crm-auth';
 import { isCrmId } from '@/lib/crm/commands';
 import { parsePage } from '@/lib/crm/queries';
 import {
+  assignedNames,
+  assignmentLabel,
   opportunityHasEffectiveContact,
   opportunityInteractions,
   opportunityRecord,
@@ -55,6 +57,7 @@ export default async function OpportunityPage({
   ]);
 
   const nowIso = new Date().toISOString();
+  const names = await assignedNames(client, [item.owner_id, ...tasks.items.map(task => task.assignee_id)]);
   const nowMs = Date.parse(nowIso);
   const openTaskCount = tasks.items.filter((t) => t.status === 'open').length;
 
@@ -106,7 +109,7 @@ export default async function OpportunityPage({
           <dt>Origem</dt>
           <dd>{ORIGIN_LABELS[item.origin] ?? item.origin}</dd>
           <dt>Responsável</dt>
-          <dd>{item.owner_id ?? 'Sem responsável'}</dd>
+          <dd>{assignmentLabel(item.owner_id, names, 'Sem responsável')}</dd>
           <dt>Criada em</dt>
           <dd>{formatLisbonDate(item.created_at)}</dd>
           {item.first_contacted_at && (
@@ -171,7 +174,9 @@ export default async function OpportunityPage({
         opportunityId={id}
         opportunityOpen={isOpen}
         revision={item.revision}
-        tasks={tasks.items}
+        tasks={tasks.items.map(task => ({
+          ...task, assignee_label: assignmentLabel(task.assignee_id, names, 'Por atribuir'),
+        }))}
         readError={tasks.error}
         initialDueAtLocal={new Date(nowMs + 24 * 60 * 60 * 1000).toISOString()}
         nowMs={nowMs}

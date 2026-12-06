@@ -2,6 +2,33 @@ import 'server-only';
 import type { CrmClient } from './queries';
 import { CRM_PAGE_SIZE } from './list-settings';
 import { OPEN_STAGES } from './labels';
+import { PhotoError } from '@/lib/photos/contracts';
+
+export async function eligibleAssigneePage(client: CrmClient, after?: string) {
+  const pageSize = 25;
+  const { data, error } = await client.rpc('crm_eligible_assignees', {
+    p_after: after, p_limit: pageSize + 1,
+  });
+  if (error) throw new PhotoError(error.code === '42501' ? 'forbidden' : 'unavailable');
+  const items = data.slice(0, pageSize);
+  return { items, next: data.length > pageSize ? items[pageSize - 1].id : null };
+}
+
+export async function assignedNames(client: CrmClient, assignments: (string | null)[]) {
+  const ids = [...new Set(assignments.filter((id): id is string => id !== null))];
+  const pages = [];
+  for (let start = 0; start < ids.length; start += 50) {
+    pages.push(client.rpc('crm_eligible_assignees', { p_ids: ids.slice(start, start + 50) }));
+  }
+  const results = await Promise.all(pages);
+  if (results.some(result => result.error)) return null;
+  return Object.fromEntries(results.flatMap(result => (result.data ?? []).map(({ id, name }) => [id, name])));
+}
+
+export function assignmentLabel(id: string | null, names: Awaited<ReturnType<typeof assignedNames>>, empty: string) {
+  if (id === null) return empty;
+  return names === null ? 'Não foi possível verificar o responsável' : names[id] ?? 'Responsável já não elegível';
+}
 
 export async function vehicleOptions(client: CrmClient, includeArchived = false) {
   let query = client.from('vehicles').select('id,marca,modelo,ano,versao,publication');
