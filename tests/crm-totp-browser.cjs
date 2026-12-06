@@ -83,7 +83,8 @@ module.exports = async function crmTotpBrowser({ site, api, key, visitor, authAd
     assert.equal(deniedWrite.status(), 403);
     assert.match(deniedWrite.headers()['cache-control'], /no-store/);
     await page.goto(site + '/admin/crm/contactos/novo');
-    assert.equal(new URL(page.url()).pathname, '/admin/crm/mfa');
+    await page.waitForURL(site + '/admin/crm/mfa');
+    assert.equal(await page.getByRole('heading', { name: 'Novo cliente' }).count(), 0);
     assert.deepEqual(ok(await apiFor(initial.token).from('crm_contacts').select('id')),[]);
     assert.equal((await apiFor(initial.token).rpc('crm_find_contacts',{ p_email:'mfa-crm@example.invalid',p_phone:null })).error?.code,'42501');
     await page.goto(site + '/admin/viaturas');
