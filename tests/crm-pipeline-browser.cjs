@@ -41,7 +41,8 @@ module.exports = async function crmPipelineBrowser({
     // 1. Seed synthetic published & available vehicle, contact, open opportunity, and two accepted test-drives
     sql(
       "insert into public.vehicles (id,slug,marca,modelo,ano,mes,km,preco,cor,segmento,portas,lugares,combustivel,caixa,publication,estado)" +
-        " values ('" + vehicleId + "','pipeline-" + marker + "','QA','Pipeline',2022,5,1000,15000,'Preto','SUV',5,5,'Híbrido','Automática','published','Disponível');" +
+        " values ('" + vehicleId + "','pipeline-" + marker + "','QA','Pipeline',2022,5,1000,15000,'Preto','SUV',5,5,'Híbrido','Automática','draft','Disponível');" +
+        "update public.vehicles set publication='published' where id='" + vehicleId + "';" +
         "insert into public.crm_contacts (id,name) values ('" + contactId + "','Cliente Pipeline QA');" +
         "insert into public.crm_contact_points (contact_id,kind,normalized_value) values ('" + contactId + "','email','pipeline-" + marker + "@example.invalid');" +
         "insert into public.crm_opportunities (id,contact_id,vehicle_id,vehicle_label,owner_id,origin,stage) values" +
