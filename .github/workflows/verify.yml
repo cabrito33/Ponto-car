@@ -123,6 +123,8 @@ jobs:
           PLAYWRIGHT_MODULE: ${{ steps.scope.outputs.browser == 'true' && '/tmp/ponto-browser/node_modules/playwright' || '' }}
       - name: CRM public intake over TLS and transaction pooling
         run: node --test tests/crm-public-intake.integration.cjs
+        env:
+          PLAYWRIGHT_MODULE: ${{ steps.scope.outputs.browser == 'true' && '/tmp/ponto-browser/node_modules/playwright' || '' }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always() && steps.scope.outputs.browser == 'true'
         with:

@@ -12,6 +12,7 @@ require.extensions['.ts'] = (module, filename) => {
 };
 
 const { decodeIntakeJson, intakeNetwork, parseIntake } = require('../src/lib/crm/public-intake.ts');
+const { validateIntakePayload, mapIntakeHttpResponse, MAX_INTAKE_BYTES } = require('../src/lib/crm/public-intake-client.ts');
 
 const contact = { name: '  Cliente Fictício  ', email: ' QA+teste@EXAMPLE.INVALID ', phone: '+351 910 000 000' };
 const parse = (input) => parseIntake(input, Date.parse('2026-12-06T12:00:00Z'));
@@ -62,4 +63,120 @@ test('agrupa IPv6 por /64, unifica endereços mapeados e rejeita listas', () => 
   assert.equal(intakeNetwork('::ffff:203.0.113.1'), intakeNetwork('203.0.113.1'));
   assert.equal(intakeNetwork('203.0.113.1, 203.0.113.2'), null);
   assert.equal(intakeNetwork('fe80::1%12'), null);
+});
+
+const baseForm = (overrides = {}) => ({
+  kind: 'general',
+  name: '  Cliente Fictício  ',
+  email: ' QA+form@EXAMPLE.INVALID ',
+  phone: '',
+  message: '   ',
+  vehicleId: '',
+  tradeMake: '',
+  tradeModel: '',
+  tradeYear: '',
+  tradeMileageKm: '',
+  preferredFrom: '',
+  preferredFromOffset: '',
+  preferredUntil: '',
+  preferredUntilOffset: '',
+  website: '',
+  ...overrides,
+});
+
+test('cliente omite campos opcionais vazios e produz JSON aceite pelo servidor para os 4 tipos', () => {
+  const now = Date.parse('2026-12-06T12:00:00Z');
+  const vehicleId = randomUUID();
+
+  const general = validateIntakePayload(baseForm(), now);
+  assert.equal(general.ok, true);
+  const generalParsed = JSON.parse(general.json);
+  assert.deepEqual(Object.keys(generalParsed).sort(), ['email', 'kind', 'name']);
+  assert.ok(parseIntake(generalParsed, now));
+
+  const info = validateIntakePayload(baseForm({ kind: 'vehicle_info', vehicleId, email: '', phone: '912 345 678', message: 'Pedido de ficha' }), now);
+  assert.equal(info.ok, true);
+  assert.equal(JSON.parse(info.json).phone, '+351912345678');
+  assert.ok(parseIntake(JSON.parse(info.json), now));
+
+  const trade = validateIntakePayload(baseForm({
+    kind: 'trade_in',
+    vehicleId,
+    tradeMake: 'Marca QA',
+    tradeModel: 'Modelo QA',
+    tradeYear: '2018',
+    tradeMileageKm: '125000',
+  }), now);
+  assert.equal(trade.ok, true);
+  assert.equal(JSON.parse(trade.json).tradeIn.mileageKm, 125000);
+  assert.ok(parseIntake(JSON.parse(trade.json), now));
+
+  const drive = validateIntakePayload(baseForm({
+    kind: 'test_drive',
+    vehicleId,
+    preferredFrom: '2027-07-01T10:00',
+    preferredUntil: '2027-07-01T11:30',
+  }), now);
+  assert.equal(drive.ok, true);
+  assert.ok(parseIntake(JSON.parse(drive.json), now));
+});
+
+test('cliente valida canal obrigatório, limite de 8 KiB e mudança da hora Europe/Lisbon', () => {
+  const now = Date.parse('2026-12-06T12:00:00Z');
+  const vehicleId = randomUUID();
+
+  const noContact = validateIntakePayload(baseForm({ email: '', phone: '' }), now);
+  assert.equal(noContact.ok, false);
+  assert.ok(noContact.errors.contact);
+
+  const tooBig = validateIntakePayload(baseForm({ message: 'a'.repeat(MAX_INTAKE_BYTES) }), now);
+  assert.equal(tooBig.ok, false);
+  assert.ok(tooBig.errors.message);
+
+  // Hora inexistente na primavera (2027-03-28 01:30 Europe/Lisbon)
+  const nonexistent = validateIntakePayload(baseForm({
+    kind: 'test_drive',
+    vehicleId,
+    preferredFrom: '2027-03-28T01:30',
+    preferredUntil: '2027-03-28T02:30',
+  }), now);
+  assert.equal(nonexistent.ok, false);
+  assert.match(nonexistent.errors.preferredFrom, /não existe/i);
+
+  // Hora ambígua no outono (2027-10-31 01:30 Europe/Lisbon)
+  const ambiguous = validateIntakePayload(baseForm({
+    kind: 'test_drive',
+    vehicleId,
+    preferredFrom: '2027-10-31T01:30',
+    preferredUntil: '2027-10-31T02:30',
+  }), now);
+  assert.equal(ambiguous.ok, false);
+  assert.equal(ambiguous.preferred.fromAmbiguous.length, 2);
+
+  // Desambiguada com +01:00 e +00:00
+  const resolved = validateIntakePayload(baseForm({
+    kind: 'test_drive',
+    vehicleId,
+    preferredFrom: '2027-10-31T01:30',
+    preferredFromOffset: '+01:00',
+    preferredUntil: '2027-10-31T02:30',
+  }), now);
+  assert.equal(resolved.ok, true);
+  assert.ok(parseIntake(JSON.parse(resolved.json), now));
+});
+
+test('mapIntakeHttpResponse trata todos os códigos HTTP documentados sem prometer marcação', () => {
+  const okDrive = mapIntakeHttpResponse(202, 'test_drive', null);
+  assert.equal(okDrive.ok, true);
+  assert.match(okDrive.message, /não constitui uma marcação confirmada/i);
+
+  for (const status of [400, 403, 404, 409, 413, 415, 422, 503]) {
+    const res = mapIntakeHttpResponse(status, 'general', null);
+    assert.equal(res.ok, false);
+    assert.ok(res.message.length > 0);
+  }
+  const limited = mapIntakeHttpResponse(429, 'general', '45');
+  assert.equal(limited.ok, false);
+  assert.equal(limited.retryAfterSeconds, 45);
+  assert.match(limited.message, /45 segundos/);
 });

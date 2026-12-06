@@ -39,6 +39,14 @@ export function intakeConfig() {
   };
 }
 
+export function isPublicIntakeEnabled(): boolean {
+  return (
+    process.env.CATALOG_MODE === 'supabase' &&
+    process.env.CRM_PUBLIC_INTAKE_ENABLED === 'true' &&
+    intakeConfig() !== null
+  );
+}
+
 type IntakeConfig = NonNullable<ReturnType<typeof intakeConfig>>;
 type SubmissionResult = { outcome: 'received' | 'conflict' | 'invalid_vehicle' | 'limited' | 'unavailable'; retry_after: number | null };
 let pool: Pool | undefined;

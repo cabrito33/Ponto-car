@@ -54,3 +54,16 @@ A migração cria o login dedicado com palavra-passe nula. O operador terá de p
 O contrato recolhe apenas nome, canais de contacto e os dados comerciais da tabela acima. Documentos pessoais, dados financeiros, anexos e consentimentos de marketing estão fora do contrato. As janelas técnicas não estabelecem prazos de conservação dos pedidos ou do CRM. Estes prazos dependem da política aprovada pelo responsável do tratamento.
 
 A CI usa um Supabase descartável com dados fictícios, regenera os tipos de `public` e compara o resultado com a versão do repositório. As verificações abrangem privilégios SQL, regressão do CRM e do catálogo, origens, limite de bytes, concorrência entre instâncias, rollback e configuração desligada em modos demo e Supabase. A configuração de um projeto remoto e a verificação de uma ligação num deployment Vercel ficam para a ativação autorizada.
+
+## Interface pública (Fase 5D.2)
+
+Quando `CATALOG_MODE=supabase`, `CRM_PUBLIC_INTAKE_ENABLED=true` e a configuração server-side (`intakeConfig()`) é válida, o site apresenta os formulários públicos integrados com `POST /api/crm/pedidos`:
+
+- **Contacto geral (`general`)**: na página `/contactos`, preservando os canais de telefone, WhatsApp e email.
+- **Informação de viatura (`vehicle_info`)**: na ficha `/stock/[slug]`, com `vehicleId` associado automaticamente.
+- **Test-drive (`test_drive`)**: na ficha `/stock/[slug]` apenas quando a viatura está em estado `Disponível`, com preferência de horário opcional em `Europe/Lisbon` (incluindo deteção de horas inexistentes e desambiguação de horas repetidas na mudança da hora). O envio regista um pedido sujeito a confirmação e nunca uma marcação confirmada.
+- **Retoma (`trade_in`)**: na página `/servicos/compramos-o-seu-carro`, com associação opcional a uma viatura publicada (`?viatura=<id>` ou seletor na página).
+
+Em modo demonstração (`CATALOG_MODE=demo`), os formulários preservam o fluxo manual via WhatsApp. Em modo real quando a receção pública está desativada ou incompleta, os formulários funcionais ficam ocultos e são apresentados os canais alternativos de contacto.
+
+O cliente envia JSON UTF-8 com `Idempotency-Key` UUID v4, omite campos opcionais vazios, respeita o limite de 8 KiB em bytes, mantém o campo `website` vazio fora da navegação por teclado e da árvore de acessibilidade, reutiliza a mesma chave e corpo em repetições após falha de ligação ou estado ambíguo, respeita `Retry-After` em respostas `429` e preserva os dados introduzidos em caso de erro. Nenhum dado pessoal é colocado em URLs, logs ou armazenamento persistente do navegador.

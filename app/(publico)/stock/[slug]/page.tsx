@@ -14,7 +14,10 @@ import {
 } from 'lucide-react';
 import { siteConfig } from '@/config/site-config';
 import { loadCatalog, similarCars as loadSimilar, demoMode } from '@/lib/catalog/server';
+import { isPublicIntakeEnabled } from '@/lib/crm/public-intake-db';
 import { CatalogUnavailable } from '@/components/cars/CatalogUnavailable';
+import { VehicleInquiryPanel } from '@/components/crm/VehicleInquiryPanel';
+import { IntakeUnavailableNotice } from '@/components/crm/IntakeUnavailableNotice';
 import { formatPrice, formatKm } from '@/lib/data';
 import { CarCard } from '@/components/cars/CarCard';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -51,6 +54,8 @@ export default async function CarDetailPage({ params }: Props) {
   }
 
   const similarCars = await loadSimilar(car);
+  const intakeEnabled = !demoMode && isPublicIntakeEnabled();
+  const vehicleLabel = `${car.marca} ${car.modelo}${car.versao ? ` ${car.versao}` : ''} (${car.ano})`;
 
   return (
     <div className="min-h-screen bg-bg-0 text-text flex flex-col">
@@ -182,6 +187,31 @@ export default async function CarDetailPage({ params }: Props) {
                 ))}
               </div>
             </div>
+
+            {intakeEnabled && (
+              <VehicleInquiryPanel
+                vehicleId={car.id}
+                vehicleLabel={vehicleLabel}
+                vehicleStatus={car.estado}
+              />
+            )}
+
+            {!demoMode && !intakeEnabled && (
+              <section
+                id="pedido-viatura"
+                aria-labelledby="pedido-viatura-indisponivel"
+                className="bg-bg-2 rounded-3xl p-6 sm:p-8 shadow-card border border-line space-y-4"
+              >
+                <h2
+                  id="pedido-viatura-indisponivel"
+                  className="font-display font-bold text-lg text-text flex items-center gap-2"
+                >
+                  <span className="w-2 h-2 rounded-full bg-brand"></span>
+                  Pedido sobre esta Viatura
+                </h2>
+                <IntakeUnavailableNotice showContactPageLink />
+              </section>
+            )}
           </div>
 
           {/* Sticky Sidebar: CTAs & Contact (Coluna 3) */}
@@ -223,6 +253,19 @@ export default async function CarDetailPage({ params }: Props) {
                 >
                   <span>Simular Financiamento</span>
                 </Link>
+
+                {intakeEnabled && (
+                  <a
+                    href="#pedido-viatura"
+                    className="w-full py-3 px-4 bg-bg-3 hover:border-silver text-text font-bold rounded-xl border border-line transition-colors flex items-center justify-center gap-2 text-xs uppercase tracking-wider shadow-sm"
+                  >
+                    <span>
+                      {car.estado === 'Disponível'
+                        ? 'Pedir informação / test-drive'
+                        : 'Pedir informação'}
+                    </span>
+                  </a>
+                )}
               </div>
 
               {/* Stand summary */}

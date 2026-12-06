@@ -131,11 +131,13 @@ test('public CRM intake on disposable Supabase via verified TLS and Supavisor tr
         [submitEmail])).rows, [{ actor_id: null }]);
     });
 
+    const supaStatus = JSON.parse(execFileSync('npx', ['--yes', 'supabase@3.4.0', 'status', '-o', 'json'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }));
     function app(port) {
       const origin = 'http://127.0.0.1:' + port;
       const child = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '-p', String(port)], {
         env: {
           ...process.env, CATALOG_MODE: 'supabase', CRM_PUBLIC_INTAKE_ENABLED: 'true', CRM_PUBLIC_INTAKE_ORIGIN: origin,
+          NEXT_PUBLIC_SUPABASE_URL: supaStatus.API_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: supaStatus.PUBLISHABLE_KEY,
           CRM_PUBLIC_INTAKE_DB_URL: 'postgresql://' + connection.user + ':' + password + '@localhost:54330/postgres',
           CRM_PUBLIC_INTAKE_DB_CA: ca, CRM_PUBLIC_INTAKE_HMAC_KEY: hmacKey.toString('hex'),
         },
@@ -356,4 +358,90 @@ test('public CRM intake on disposable Supabase via verified TLS and Supavisor tr
         assert.ok(!logs.join('').includes(value), 'sensitive data in application output');
       }
     });
+
+    if (process.env.PLAYWRIGHT_MODULE) {
+      await t.test('browser E2E: public intake forms, Lisbon DST, responsiveness and triage persistence', async () => {
+        const { chromium } = require(process.env.PLAYWRIGHT_MODULE);
+        const fs = require('node:fs');
+        const pathModule = require('node:path');
+        const capturasDir = pathModule.join(process.cwd(), 'admin-capturas');
+        fs.mkdirSync(capturasDir, { recursive: true });
+        const browser = await chromium.launch({ headless: true });
+        try {
+          for (const width of [320, 390, 768, 1440]) {
+            const context = await browser.newContext({ viewport: { width, height: 900 }, locale: 'pt-PT' });
+            const page = await context.newPage();
+            for (const route of ['/contactos', '/servicos/compramos-o-seu-carro', '/stock/crm-intake-' + vehicles[0]]) {
+              const res = await page.goto(sites[0] + route);
+              assert.equal(res.status(), 200, route);
+              const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+              assert.equal(overflow, false, `horizontal overflow at ${width}px on ${route}`);
+            }
+            if (width === 390 || width === 1440) {
+              await page.goto(sites[0] + '/contactos');
+              await page.screenshot({ path: pathModule.join(capturasDir, `public-intake-${width}-contactos.png`), animations: 'disabled' });
+              await page.goto(sites[0] + '/stock/crm-intake-' + vehicles[0]);
+              await page.screenshot({ path: pathModule.join(capturasDir, `public-intake-${width}-viatura.png`), animations: 'disabled' });
+            }
+            await context.close();
+          }
+
+          // Full submission checks at 1440px
+          const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'pt-PT' });
+          const page = await context.newPage();
+          const baseContacts = await count('public.crm_contacts');
+          const baseOpps = await count('public.crm_opportunities');
+
+          // 1. General contact
+          const emailGeneral = uniqueEmail();
+          await page.goto(sites[0] + '/contactos');
+          await page.getByLabel(/^Nome/).fill('Cliente QA Geral');
+          await page.getByLabel('Email').fill(emailGeneral);
+          await page.getByLabel(/Mensagem/).fill('Pedido geral de teste.');
+          await page.getByRole('button', { name: 'Enviar mensagem' }).click();
+          await page.getByRole('status').waitFor();
+          assert.equal(await count('public.crm_requests', "submitted_email=$1 and kind='general' and status='pending'", [emailGeneral]), 1);
+
+          // 2. Trade-in with desired vehicle
+          const emailTrade = uniqueEmail();
+          await page.goto(sites[0] + '/servicos/compramos-o-seu-carro?viatura=' + vehicles[0]);
+          await page.getByLabel(/^Marca/).fill('Marca Fictícia');
+          await page.getByLabel(/^Modelo/).fill('Modelo Fictício');
+          await page.getByLabel(/^Ano/).fill('2018');
+          await page.getByLabel(/^Quilómetros/).fill('95000');
+          await page.getByLabel(/^Nome/).fill('Cliente QA Retoma');
+          await page.getByLabel('Email').fill(emailTrade);
+          await page.getByRole('button', { name: 'Enviar proposta de retoma' }).click();
+          await page.getByRole('status').waitFor();
+          assert.equal(await count('public.crm_requests', "submitted_email=$1 and kind='trade_in' and status='pending' and vehicle_id=$2", [emailTrade, vehicles[0]]), 1);
+
+          // 3. Vehicle info + Test-drive on available vehicle (including Lisbon DST check)
+          const emailDrive = uniqueEmail();
+          await page.goto(sites[0] + '/stock/crm-intake-' + vehicles[0]);
+          await page.getByRole('tab', { name: 'Pedir test-drive' }).click();
+          await page.getByLabel(/^Nome/).fill('Cliente QA TestDrive');
+          await page.getByLabel('Email').fill(emailDrive);
+          await page.getByLabel('Início da preferência').fill('2040-03-25T01:30');
+          await page.getByLabel('Fim da preferência').fill('2040-03-25T02:30');
+          await page.getByRole('button', { name: 'Pedir test-drive' }).click();
+          await page.getByText(/não existe em Europe\/Lisbon/i).waitFor();
+
+          await page.getByLabel('Início da preferência').fill('2040-07-01T10:00');
+          await page.getByLabel('Fim da preferência').fill('2040-07-01T11:30');
+          await page.getByRole('button', { name: 'Pedir test-drive' }).click();
+          await page.getByRole('status').waitFor();
+          assert.equal(await count('public.crm_requests', "submitted_email=$1 and kind='test_drive' and status='pending'", [emailDrive]), 1);
+
+          // 4. Reserved vehicle does not offer test-drive tab
+          await page.goto(sites[0] + '/stock/crm-intake-' + vehicles[1]);
+          assert.equal(await page.getByRole('tab', { name: 'Pedir test-drive' }).count(), 0);
+
+          assert.equal(await count('public.crm_contacts'), baseContacts);
+          assert.equal(await count('public.crm_opportunities'), baseOpps);
+          await context.close();
+        } finally {
+          await browser.close();
+        }
+      });
+    }
   });
