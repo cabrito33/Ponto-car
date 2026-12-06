@@ -171,6 +171,10 @@ module.exports = async function crmTotpBrowser({ site, api, key, visitor, authAd
     await require('./crm-management-browser.cjs')({
       page, site, sql, staffId: user.id, make, key, authAdmin, ok, codeAt, avoidClockEdge,
     });
+    phase = 'pipeline, interações, tarefas e agenda';
+    await require('./crm-pipeline-browser.cjs')({
+      page, site, sql, staffId: user.id, make, key, authAdmin, ok, codeAt, avoidClockEdge,
+    });
     const auth = make(key);
     const { user: authenticated } = ok(await auth.auth.getUser(challenged.token));
     phase = 'remoção e possível substituição do fator';

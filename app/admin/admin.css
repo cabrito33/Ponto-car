@@ -603,6 +603,21 @@
 .crm-form-button:disabled {
   opacity: 0.55;
 }
+.crm-task-card {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.crm-inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.crm-datetime-group {
+  display: grid;
+  gap: 0.65rem;
+  min-width: 0;
+}
 @media (max-width: 480px) {
   .crm-record-data dl {
     grid-template-columns: minmax(0, 1fr);

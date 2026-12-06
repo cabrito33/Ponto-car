@@ -241,7 +241,7 @@ export async function fetchCrmTasks(
 
   let query = client
     .from('crm_tasks')
-    .select('id,kind,title,due_at,status,resolved_at,opportunity_id', { count: 'exact' })
+    .select('id,kind,title,due_at,status,resolved_at,opportunity_id,assignee_id,revision,crm_opportunities(id,stage,vehicle_label,closed_at,crm_contacts(id,name))', { count: 'exact' })
     .order('due_at', { ascending: true })
     .order('id', { ascending: true })
     .range(from, to);
@@ -270,7 +270,7 @@ export async function fetchCrmAgenda(
 
   let query = client
     .from('crm_test_drives')
-    .select('request_id,status,scheduled_at,preferred_from,preferred_until', { count: 'exact' })
+    .select('request_id,status,scheduled_at,preferred_from,preferred_until,revision,crm_requests(id,status,submitted_name,vehicle_id,vehicle_label,opportunity_id,vehicles(id,publication,estado),crm_opportunities(id,stage,vehicle_id,vehicle_label,closed_at,crm_contacts(id,name)))', { count: 'exact' })
     .order('scheduled_at', { ascending: true, nullsFirst: false })
     .order('preferred_from', { ascending: true, nullsFirst: false })
     .order('request_id', { ascending: true })

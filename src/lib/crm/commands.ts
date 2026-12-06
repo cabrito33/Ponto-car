@@ -1,7 +1,14 @@
 import 'server-only';
 import type { PostgrestError } from '@supabase/supabase-js';
 import type { CrmClient } from './queries';
-import { ORIGINS } from './labels';
+import {
+  COMMERCIAL_INTERACTION_KINDS,
+  INTERACTION_KINDS,
+  INTERACTION_OUTCOMES,
+  LOSS_REASONS,
+  ORIGINS,
+  TASK_KINDS,
+} from './labels';
 
 export function isCrmId(value: unknown): value is string {
   return typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
@@ -47,6 +54,24 @@ function boundedText(value: unknown, limit: number): string {
   return value.trim();
 }
 
+function multilineText(value: unknown, limit: number): string {
+  if (typeof value !== 'string' || value.length > limit || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value)) invalid();
+  return value.trim();
+}
+
+function oneOf<T extends readonly string[]>(value: unknown, allowed: T): T[number] {
+  return (allowed as readonly string[]).includes(value as string) ? (value as T[number]) : invalid();
+}
+
+function isoTimestamp(value: unknown): string {
+  if (typeof value !== 'string' || value.length > 64 || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/.test(value)) {
+    invalid();
+  }
+  const ms = Date.parse(value);
+  if (!Number.isFinite(ms)) invalid();
+  return new Date(ms).toISOString();
+}
+
 function channels(body: Record<string, unknown>) {
   const email = boundedText(body.email, 254);
   const phone = boundedText(body.phone, 32).replace(/[ ().-]/g, '').replace(/^00/, '+');
@@ -81,12 +106,25 @@ function unwrap<T>(result: { data: T; error: PostgrestError | null; status: numb
       };
       throw new CrmCommandError(codes[error.message] ?? 'operation_conflict', 409);
     }
-    case '55000':
-      throw new CrmCommandError(error.message === 'CRM conservation hold' ? 'hold' : 'unavailable', 409);
+    case '23P01': throw new CrmCommandError('schedule_conflict', 409);
+    case '55000': {
+      const codes: Record<string, string> = {
+        'CRM conservation hold': 'hold',
+        'CRM vehicle is unavailable': 'vehicle_unavailable',
+        'CRM test-drive is not yet realizable': 'not_realizable',
+      };
+      throw new CrmCommandError(codes[error.message] ?? 'unavailable', 409);
+    }
     case 'P0002':
     case '23503': throw new CrmCommandError('unavailable', 409);
     case '22023':
-    case '23514': throw new CrmCommandError('invalid', 400);
+    case '23514': {
+      const codes: Record<string, string> = {
+        'CRM effective contact interaction required': 'effective_contact_required',
+        'CRM test-drive requires a future time': 'future_time_required',
+      };
+      throw new CrmCommandError(codes[error.message] ?? 'invalid', 400);
+    }
     default: throw new CrmCommandError('retry', 503);
   }
 }
@@ -127,6 +165,90 @@ export async function runCrmCommand(client: CrmClient, actor: string, body: Reco
     case 'reject_request':
       if (body.confirmed !== true) invalid();
       return unwrap(await client.rpc('crm_reject_request', { p_request_id: id(body.request) }));
+    case 'transition_opportunity': {
+      const stage = oneOf(body.stage, ['contacted', 'negotiating', 'proposal', 'won', 'lost'] as const);
+      const lossReason = stage === 'lost' ? oneOf(body.lossReason, LOSS_REASONS) : (body.lossReason == null ? null : invalid());
+      const confirmWon = flag(body.confirmWon);
+      if (confirmWon !== (stage === 'won')) invalid();
+      return unwrap(await client.rpc('crm_transition_opportunity', {
+        p_opportunity_id: id(body.opportunity),
+        p_expected_revision: revision(body.revision),
+        p_stage: stage,
+        p_loss_reason: sqlText(lossReason),
+        p_confirm_won: confirmWon,
+      }));
+    }
+    case 'record_interaction': {
+      const kind = oneOf(body.kind, INTERACTION_KINDS);
+      const text = multilineText(body.body ?? '', 2000);
+      let direction: string;
+      let outcome: string | null;
+      if (kind === 'note') {
+        if (body.direction !== 'internal' || body.outcome != null || !text) invalid();
+        direction = 'internal';
+        outcome = null;
+      } else {
+        oneOf(kind, COMMERCIAL_INTERACTION_KINDS);
+        direction = oneOf(body.direction, ['inbound', 'outbound'] as const);
+        outcome = oneOf(body.outcome, INTERACTION_OUTCOMES);
+      }
+      return unwrap(await client.rpc('crm_record_interaction', {
+        p_operation_id: id(body.operation),
+        p_opportunity_id: id(body.opportunity),
+        p_expected_revision: revision(body.revision),
+        p_kind: kind,
+        p_direction: direction,
+        p_outcome: sqlText(outcome),
+        p_body: sqlText(text || null),
+        p_occurred_at: isoTimestamp(body.occurredAt),
+      }));
+    }
+    case 'create_task': {
+      const title = boundedText(body.title, 120);
+      if (!title) invalid();
+      if (body.assignee === null) invalid();
+      return unwrap(await client.rpc('crm_create_task', {
+        p_operation_id: id(body.operation),
+        p_opportunity_id: id(body.opportunity),
+        p_expected_revision: revision(body.revision),
+        p_kind: oneOf(body.kind, TASK_KINDS),
+        p_title: title,
+        p_due_at: isoTimestamp(body.dueAt),
+        p_assignee_id: owner(body.assignee, actor),
+      }));
+    }
+    case 'edit_task': {
+      const title = boundedText(body.title, 120);
+      if (!title) invalid();
+      if (body.assignee === null) invalid();
+      return unwrap(await client.rpc('crm_edit_task', {
+        p_task_id: id(body.task),
+        p_expected_revision: revision(body.revision),
+        p_title: title,
+        p_due_at: isoTimestamp(body.dueAt),
+        p_assignee_id: owner(body.assignee, actor),
+      }));
+    }
+    case 'resolve_task': {
+      if (body.confirmed !== true) invalid();
+      return unwrap(await client.rpc('crm_resolve_task', {
+        p_task_id: id(body.task),
+        p_expected_revision: revision(body.revision),
+        p_status: oneOf(body.status, ['done', 'cancelled'] as const),
+      }));
+    }
+    case 'update_test_drive': {
+      const status = oneOf(body.status, ['confirmed', 'completed', 'cancelled'] as const);
+      const scheduledAt = status === 'confirmed'
+        ? isoTimestamp(body.scheduledAt)
+        : (body.scheduledAt == null ? null : invalid());
+      return unwrap(await client.rpc('crm_update_test_drive', {
+        p_request_id: id(body.request),
+        p_expected_revision: revision(body.revision),
+        p_status: status,
+        p_scheduled_at: sqlText(scheduledAt),
+      }));
+    }
     default: return invalid();
   }
 }

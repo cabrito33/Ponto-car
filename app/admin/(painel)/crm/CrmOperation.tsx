@@ -22,6 +22,11 @@ const messages: Record<string, string> = {
   operation_conflict: 'A chave desta operação já foi usada com outros dados. Confirme o estado da ficha antes de continuar.',
   revision: 'Outro utilizador alterou a ficha. Atualize os dados guardados e compare com o seu rascunho.',
   retry: 'Não foi possível confirmar o resultado. Repita o mesmo pedido para evitar duplicados.',
+  schedule_conflict: 'O horário escolhido sobrepõe-se a outro test-drive da mesma viatura (cada marcação ocupa 30 minutos).',
+  vehicle_unavailable: 'A viatura associada não está publicada ou disponível para test-drive.',
+  not_realizable: 'O test-drive só pode ser marcado como realizado a partir da hora agendada.',
+  effective_contact_required: 'Registe primeiro uma interação de contacto efetivo antes de avançar para Contactado.',
+  future_time_required: 'A marcação de test-drive exige uma data e hora futura.',
 };
 
 export function CrmPrivacy({ children }: { children: ReactNode }) {
